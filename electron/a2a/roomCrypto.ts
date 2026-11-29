@@ -26,13 +26,20 @@
  * reads nothing sent after the join.
  */
 import * as crypto from 'node:crypto';
+import { assertIntact, withChecksum } from './codeIntegrity';
 import { RelayCryptoError, deriveRelayKeyFromPublicKey, openEnvelope, publicKeyFromRelayKey, sealEnvelope, type SealedEnvelope } from './relayCrypto';
 import { fingerprintOfPem, normaliseFingerprint } from './tls';
 
 export const ROOM_SIG_CONTEXT = 'a2a-room-v1';
 export const ROOM_CODE_PREFIX = 'a2r1:';
 /** A room invite code anywhere in a text (they carry the room key: never post one). */
-export const ROOM_CODE_RE = /a2r1:[A-Za-z0-9_-]{20,}/;
+/**
+ * Matches a room invite anywhere in a block of text. The optional
+ * `.<checksum>` tail is part of the code (see codeIntegrity.ts), so it is
+ * matched too - otherwise the "do not post an invite into a room" guard
+ * would match only the first half and report a confusing position.
+ */
+export const ROOM_CODE_RE = /a2r1:[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)?/;
 /** Same id rule as the relay (relay/src/server.ts ROOM_ID_RE). */
 export const ROOM_ID_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const MSG_ID_RE = /^e(\d{1,9})\.[0-9a-f]{8,64}$/;
@@ -155,16 +162,23 @@ export interface RoomCodePayload {
 }
 
 export function encodeRoomCode(p: RoomCodePayload): string {
-  return ROOM_CODE_PREFIX + Buffer.from(JSON.stringify(p), 'utf8').toString('base64url');
+  // withChecksum so a code damaged in copy-paste fails loudly instead of
+  // decoding into a corrupt payload - see codeIntegrity.ts for the incident.
+  return ROOM_CODE_PREFIX + withChecksum(Buffer.from(JSON.stringify(p), 'utf8').toString('base64url'));
 }
 
 /** Decode and shape-check. Throws plain-English errors. */
 export function decodeRoomCode(code: string): RoomCodePayload {
   const s = String(code ?? '').replace(/[\s`'"]/g, '');
   if (!s.startsWith(ROOM_CODE_PREFIX)) throw new Error('That is not an A2A room invite (it should start with "a2r1:").');
+  // OUTSIDE the try: a damaged code must report exactly that, not be
+  // flattened into the generic "could not decode it" below. Checked before
+  // decoding because a truncated code decodes cleanly - the shape checks
+  // further down would then pass with a silently corrupted field.
+  const payload = assertIntact(s.slice(ROOM_CODE_PREFIX.length), 'room invite');
   let p: RoomCodePayload;
   try {
-    p = JSON.parse(Buffer.from(s.slice(ROOM_CODE_PREFIX.length), 'base64url').toString('utf8'));
+    p = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
     throw new Error('The room invite is damaged (could not decode it). Ask for a fresh one.');
   }

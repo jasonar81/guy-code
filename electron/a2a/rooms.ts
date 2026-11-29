@@ -487,7 +487,9 @@ export class RoomManager {
     const room = typeof ref === 'string' ? this.resolve(owner, ref) : ref;
     const text = String(a.text ?? '').trim();
     if (!text) throw new Error('Nothing to post: text is empty.');
-    if (ROOM_CODE_RE.test(text) || /a2a1:[A-Za-z0-9_-]{20,}/.test(text)) throw new Error('Refusing to post an invite or pairing code: it carries a secret. Give it to the person directly.');
+    // Both patterns allow the optional `.<checksum>` tail from
+    // codeIntegrity.ts so a whole code is recognised, not just its head.
+    if (ROOM_CODE_RE.test(text) || /a2a1:[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)?/.test(text)) throw new Error('Refusing to post an invite or pairing code: it carries a secret. Give it to the person directly.');
     const kind: MessageKind = a.kind ?? 'inform';
     if (room.migrated_from) {
       const r = await this.h.pairSend(room.migrated_from, kind, text, owner);

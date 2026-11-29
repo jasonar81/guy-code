@@ -28,6 +28,7 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { join } from 'node:path';
 import { CHANNEL_INSTRUCTIONS, channelMeta } from './shared/meta';
+import { recordServerBuild, unknownToolMessage } from './staleCheck';
 import { ensureDaemon, type LocalClient } from './shared/local';
 import { isEntry } from './shared/entry';
 import { MCP_TOOLS } from './tools';
@@ -55,7 +56,9 @@ export function createA2AMcp(backend: McpBackend): A2AMcp {
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: MCP_TOOLS }));
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const name = req.params.name;
-    if (!names.has(name)) return { content: [{ type: 'text', text: `error: unknown tool ${name}` }], isError: true };
+    // If this server is an old build the tool may simply not exist yet, so
+    // say that here rather than leaving the user to guess - see staleCheck.ts.
+    if (!names.has(name)) return { content: [{ type: 'text', text: unknownToolMessage(name) }], isError: true };
     try {
       const text = await backend.callTool(name, (req.params.arguments ?? {}) as Record<string, unknown>);
       return { content: [{ type: 'text', text }], isError: text.startsWith('error:') };
@@ -99,6 +102,9 @@ function httpBackend(getClient: () => LocalClient | null, conn: () => string | n
 }
 
 export async function main(): Promise<void> {
+  // Remember which build this process is, so a later reinstall can be
+  // detected and reported instead of showing up as "unknown tool".
+  recordServerBuild(__filename);
   const dir = dataDir();
   const daemonScript = join(__dirname, 'daemon.js');
   let client: LocalClient | null = null;

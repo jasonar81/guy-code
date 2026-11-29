@@ -16,6 +16,7 @@
  * drive the API even if it guesses the port. Bodies are capped.
  */
 import * as http from 'node:http';
+import { staleServerWarning } from './staleCheck';
 import { timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { DaemonCore } from './core';
@@ -274,6 +275,9 @@ export function startLocalApi(core: DaemonCore, token: string, opts: { port?: nu
           roomsLine(core, ctx.sessionId),
           core.digest(ctx.sessionId),
         ];
+        // Put it last so it is the final thing read, and only when it applies.
+        const stale = staleServerWarning();
+        if (stale) lines.push('', stale);
         return send(res, 200, { text: lines.join('\n') });
       }
       if (p === '/local/log') {

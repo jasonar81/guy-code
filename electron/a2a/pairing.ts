@@ -18,6 +18,7 @@
  * A leaked code after redemption is useless.
  */
 import { timingSafeEqual } from 'node:crypto';
+import { assertIntact, withChecksum } from './codeIntegrity';
 import { A2AProtocolError } from './errors';
 import { fingerprintOfPem, normaliseFingerprint } from './tls';
 import { newToken, type A2AStore, type PeerRow } from './store';
@@ -28,7 +29,9 @@ import { relayPublicKeyOf } from './relayCrypto';
 export const PAIRING_CODE_PREFIX = 'a2a1:';
 
 export function encodePairingCode(p: PairingCodePayload): string {
-  return PAIRING_CODE_PREFIX + Buffer.from(JSON.stringify(p), 'utf8').toString('base64url');
+  // withChecksum so a code damaged in copy-paste fails loudly rather than
+  // decoding into a corrupt payload - see codeIntegrity.ts.
+  return PAIRING_CODE_PREFIX + withChecksum(Buffer.from(JSON.stringify(p), 'utf8').toString('base64url'));
 }
 
 /** Decode and shape-check a pairing code. Throws a plain-English error on anything off. */
@@ -36,9 +39,13 @@ export function decodePairingCode(code: string): PairingCodePayload {
   // People paste codes out of Slack with surrounding quotes, backticks or line breaks.
   const s = String(code ?? '').replace(/[\s`'"]/g, '');
   if (!s.startsWith(PAIRING_CODE_PREFIX)) throw new Error('That is not an A2A pairing code (it should start with "a2a1:").');
+  // OUTSIDE the try, so "damaged in transit" is not flattened into the
+  // generic message below, and before decoding, because a truncated code
+  // decodes cleanly and would pass the shape checks with a corrupt field.
+  const payload = assertIntact(s.slice(PAIRING_CODE_PREFIX.length), 'pairing code');
   let p: PairingCodePayload;
   try {
-    p = JSON.parse(Buffer.from(s.slice(PAIRING_CODE_PREFIX.length), 'base64url').toString('utf8'));
+    p = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
     throw new Error('The pairing code is damaged (could not decode it). Ask for a fresh one.');
   }
