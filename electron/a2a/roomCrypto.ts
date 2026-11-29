@@ -39,7 +39,7 @@ export const ROOM_CODE_PREFIX = 'a2r1:';
  * matched too - otherwise the "do not post an invite into a room" guard
  * would match only the first half and report a confusing position.
  */
-export const ROOM_CODE_RE = /a2r1:[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)?/;
+export const ROOM_CODE_RE = /a2r1:[A-Za-z0-9_-]{20,}/;
 /** Same id rule as the relay (relay/src/server.ts ROOM_ID_RE). */
 export const ROOM_ID_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const MSG_ID_RE = /^e(\d{1,9})\.[0-9a-f]{8,64}$/;
@@ -162,26 +162,27 @@ export interface RoomCodePayload {
 }
 
 export function encodeRoomCode(p: RoomCodePayload): string {
-  // withChecksum so a code damaged in copy-paste fails loudly instead of
-  // decoding into a corrupt payload - see codeIntegrity.ts for the incident.
-  return ROOM_CODE_PREFIX + withChecksum(Buffer.from(JSON.stringify(p), 'utf8').toString('base64url'));
+  // The checksum goes INSIDE the JSON so a code damaged in copy-paste fails
+  // loudly, while older readers ignore the extra field and still work. See
+  // codeIntegrity.ts for both incidents.
+  return ROOM_CODE_PREFIX + Buffer.from(JSON.stringify(withChecksum(p as never)), 'utf8').toString('base64url');
 }
 
 /** Decode and shape-check. Throws plain-English errors. */
 export function decodeRoomCode(code: string): RoomCodePayload {
   const s = String(code ?? '').replace(/[\s`'"]/g, '');
   if (!s.startsWith(ROOM_CODE_PREFIX)) throw new Error('That is not an A2A room invite (it should start with "a2r1:").');
-  // OUTSIDE the try: a damaged code must report exactly that, not be
-  // flattened into the generic "could not decode it" below. Checked before
-  // decoding because a truncated code decodes cleanly - the shape checks
-  // further down would then pass with a silently corrupted field.
-  const payload = assertIntact(s.slice(ROOM_CODE_PREFIX.length), 'room invite');
   let p: RoomCodePayload;
   try {
-    p = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    p = JSON.parse(Buffer.from(s.slice(ROOM_CODE_PREFIX.length), 'base64url').toString('utf8'));
   } catch {
     throw new Error('The room invite is damaged (could not decode it). Ask for a fresh one.');
   }
+  // After parsing, before the shape checks: a truncated code often parses
+  // cleanly with a corrupted field, which is exactly how one got through.
+  // Outside the try above so this specific message is not flattened into
+  // the generic "could not decode it".
+  assertIntact(p as never, 'room invite');
   const ok =
     p &&
     p.v === 1 &&

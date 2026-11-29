@@ -29,9 +29,9 @@ import { relayPublicKeyOf } from './relayCrypto';
 export const PAIRING_CODE_PREFIX = 'a2a1:';
 
 export function encodePairingCode(p: PairingCodePayload): string {
-  // withChecksum so a code damaged in copy-paste fails loudly rather than
-  // decoding into a corrupt payload - see codeIntegrity.ts.
-  return PAIRING_CODE_PREFIX + withChecksum(Buffer.from(JSON.stringify(p), 'utf8').toString('base64url'));
+  // The checksum goes INSIDE the JSON so a damaged code fails loudly while
+  // older readers ignore the extra field - see codeIntegrity.ts.
+  return PAIRING_CODE_PREFIX + Buffer.from(JSON.stringify(withChecksum(p as never)), 'utf8').toString('base64url');
 }
 
 /** Decode and shape-check a pairing code. Throws a plain-English error on anything off. */
@@ -39,16 +39,16 @@ export function decodePairingCode(code: string): PairingCodePayload {
   // People paste codes out of Slack with surrounding quotes, backticks or line breaks.
   const s = String(code ?? '').replace(/[\s`'"]/g, '');
   if (!s.startsWith(PAIRING_CODE_PREFIX)) throw new Error('That is not an A2A pairing code (it should start with "a2a1:").');
-  // OUTSIDE the try, so "damaged in transit" is not flattened into the
-  // generic message below, and before decoding, because a truncated code
-  // decodes cleanly and would pass the shape checks with a corrupt field.
-  const payload = assertIntact(s.slice(PAIRING_CODE_PREFIX.length), 'pairing code');
   let p: PairingCodePayload;
   try {
-    p = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    p = JSON.parse(Buffer.from(s.slice(PAIRING_CODE_PREFIX.length), 'base64url').toString('utf8'));
   } catch {
     throw new Error('The pairing code is damaged (could not decode it). Ask for a fresh one.');
   }
+  // After parsing, outside the try, so "damaged in transit" is not flattened
+  // into the generic message above. A truncated code often parses with a
+  // corrupted field, which is how one got through before.
+  assertIntact(p as never, 'pairing code');
   const fp = normaliseFingerprint(p?.certSha256);
   if (!p || typeof p.cardUrl !== 'string' || fp.length !== 64 || typeof p.inviteId !== 'string' || typeof p.inviteSecret !== 'string' || typeof p.expires !== 'number') {
     throw new Error('The pairing code is incomplete. Ask for a fresh one.');

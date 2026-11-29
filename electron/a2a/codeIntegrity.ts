@@ -10,61 +10,65 @@
  * field. A code that is damaged must FAIL, immediately and in plain English,
  * rather than half-work.
  *
- * The checksum is 6 base64url characters (36 bits) of SHA-256 over the exact
- * payload bytes, appended after a '.' separator:
+ * ⚠ AND WHY IT LOOKS LIKE THIS. The first attempt appended the checksum after
+ * the base64 payload - `a2r1:<payload>.<checksum>`. That broke every OLDER
+ * reader, which base64-decodes the whole body and then parses it: the trailing
+ * ".abc123" is not base64, so they died with "Unexpected non-whitespace
+ * character after JSON at position 7". Caught before release by testing the
+ * direction I had not thought about: NEW code handed to an OLD reader.
  *
- *     a2r1:<base64url payload>.<6-char checksum>
+ * So the checksum lives INSIDE the JSON, as an ordinary field:
+ *
+ *     { "v": 1, "room": "...", ..., "ck": "Ab3_xY" }
+ *
+ * An older reader does not know `ck`, ignores it like any unknown field, and
+ * works exactly as before. A current reader recomputes the checksum over the
+ * payload with `ck` removed and compares. Both directions work, which is what
+ * lets people on different versions pair with each other.
  *
  * 36 bits is far more than needed - this guards against copy-paste damage,
  * not an attacker, who could simply recompute it. The real protection is the
  * single-use secret inside the payload.
- *
- * Codes written before this change have no '.', and still work: `splitCode`
- * reports `checksum: null` and the caller accepts them. That matters because
- * a colleague on an older build may hand you one.
  */
 import { createHash } from 'node:crypto';
 
-/** Characters of SHA-256 (base64url) appended to a code. */
+/** Characters of base64url SHA-256 kept as the checksum. */
 export const CHECKSUM_LEN = 6;
-const SEPARATOR = '.';
-
-/** The checksum for a payload string, as it appears in a code. */
-export function checksumOf(payload: string): string {
-  return createHash('sha256').update(payload, 'utf8').digest('base64url').slice(0, CHECKSUM_LEN);
-}
-
-/** Append the checksum to an encoded payload. */
-export function withChecksum(payload: string): string {
-  return `${payload}${SEPARATOR}${checksumOf(payload)}`;
-}
+/** The JSON field the checksum travels in. Short, since codes get pasted. */
+export const CHECKSUM_FIELD = 'ck';
 
 /**
- * Split a code body into its payload and checksum. A body with no separator
- * is from an older build: `checksum` is null and the caller should accept it.
+ * The checksum of a payload object, computed over its canonical JSON with
+ * the checksum field removed, so adding the field cannot change it.
  */
-export function splitCode(body: string): { payload: string; checksum: string | null } {
-  const at = body.lastIndexOf(SEPARATOR);
-  if (at < 0) return { payload: body, checksum: null };
-  return { payload: body.slice(0, at), checksum: body.slice(at + 1) };
+export function checksumOfPayload(payload: Record<string, unknown>): string {
+  const { [CHECKSUM_FIELD]: _drop, ...rest } = payload;
+  return createHash('sha256').update(JSON.stringify(rest), 'utf8').digest('base64url').slice(0, CHECKSUM_LEN);
+}
+
+/** Return a copy of the payload carrying its checksum. */
+export function withChecksum<T extends Record<string, unknown>>(payload: T): T & { ck: string } {
+  return { ...payload, [CHECKSUM_FIELD]: checksumOfPayload(payload) } as T & { ck: string };
 }
 
 /**
- * Throw a plain-English error if the code was damaged in transit.
+ * Throw a plain-English error if the decoded payload was damaged in transit.
  *
- * `label` names the thing for the message ("room invite" / "pairing code").
- * Says what to do next, because the only useful action is to get a fresh one.
+ * A payload with no checksum field came from an older build and is accepted:
+ * that is what lets a colleague who has not upgraded still pair with you.
+ *
+ * `label` names the thing for the message ("room invite" / "pairing code"),
+ * and the message says what to do, because the only useful action is to get
+ * a fresh code.
  */
-export function assertIntact(body: string, label: string): string {
-  const { payload, checksum } = splitCode(body);
-  if (checksum === null) return payload; // older code, nothing to check
-  const want = checksumOf(payload);
-  if (checksum !== want) {
+export function assertIntact(payload: Record<string, unknown>, label: string): void {
+  const got = payload[CHECKSUM_FIELD];
+  if (typeof got !== 'string' || got === '') return; // older code: nothing to check
+  if (got !== checksumOfPayload(payload)) {
     throw new Error(
       `This ${label} was damaged in transit (its checksum does not match, so some characters were ` +
         `lost or changed on the way). Nothing was joined. Ask for a fresh one and copy it whole - ` +
         `pasting from a file is safer than copying out of a chat message.`
     );
   }
-  return payload;
 }

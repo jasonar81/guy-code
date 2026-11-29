@@ -8,7 +8,7 @@
  * through with a silently corrupted field.
  */
 import { describe, expect, it } from 'vitest';
-import { checksumOf, splitCode, withChecksum, assertIntact } from '../../electron/a2a/codeIntegrity';
+import { CHECKSUM_FIELD, checksumOfPayload, withChecksum, assertIntact } from '../../electron/a2a/codeIntegrity';
 import { encodeRoomCode, decodeRoomCode, type RoomCodePayload } from '../../electron/a2a/roomCrypto';
 import { encodePairingCode, decodePairingCode } from '../../electron/a2a/pairing';
 
@@ -38,8 +38,29 @@ const payload = (): RoomCodePayload => ({
 describe('room invite integrity', () => {
   it('round-trips a good code', () => {
     const code = encodeRoomCode(payload());
-    expect(code).toContain('.');
     expect(decodeRoomCode(code).room).toBe(payload().room);
+  });
+
+  /**
+   * ⚠ The direction I forgot the first time, and it was a real regression:
+   * the checksum was appended after the base64 as `<payload>.<checksum>`,
+   * which every older reader choked on ("Unexpected non-whitespace character
+   * after JSON"). Jason's installed plugin predates the change, so the very
+   * code he was about to paste would have failed. The checksum therefore
+   * lives INSIDE the JSON, where an older reader ignores it.
+   */
+  it('a code made NOW can still be read by an OLDER build', () => {
+    const code = encodeRoomCode(payload());
+    // Exactly what a pre-checksum reader does: strip prefix, decode, parse.
+    const parsed = JSON.parse(Buffer.from(code.slice('a2r1:'.length), 'base64url').toString('utf8'));
+    expect(parsed.room).toBe(payload().room);
+    expect(parsed.secret).toBe(payload().secret);
+    expect(typeof parsed[CHECKSUM_FIELD]).toBe('string'); // present, and ignorable
+  });
+
+  it('the code body stays pure base64url, with no separator for an old reader to trip on', () => {
+    const body = encodeRoomCode(payload()).slice('a2r1:'.length);
+    expect(body).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
   it('rejects the exact damage that caused the incident: 20 characters lost mid-code', () => {
@@ -49,17 +70,34 @@ describe('room invite integrity', () => {
   });
 
   it('rejects a single flipped character', () => {
+    // Often the damage breaks base64 or JSON before the checksum is even
+    // reached, which is fine - what matters is that it is refused and says
+    // to get a fresh code, never that it half-works.
     const code = encodeRoomCode(payload());
     const i = 500;
     const flipped = code.slice(0, i) + (code[i] === 'A' ? 'B' : 'A') + code.slice(i + 1);
-    expect(() => decodeRoomCode(flipped)).toThrow(/damaged in transit/);
+    expect(() => decodeRoomCode(flipped)).toThrow(/damaged|fresh one/i);
   });
 
-  it('says what to do about it, since the only fix is a fresh code', () => {
+  it('tells the user to get a fresh code, whichever check catches it', () => {
     const code = encodeRoomCode(payload());
     expect(() => decodeRoomCode(code.slice(0, code.length - 30) + code.slice(code.length - 10))).toThrow(
-      /Nothing was joined.*fresh one/s
+      /fresh one/
     );
+  });
+
+  it('the checksum specifically catches damage that still parses as valid JSON', () => {
+    // This is the incident: the payload decoded and parsed cleanly, with
+    // only a hex fingerprint silently shortened. Nothing but the checksum
+    // can catch that.
+    const p = payload() as Record<string, unknown>;
+    const roster = (p.roster as Array<Record<string, unknown>>)[0];
+    const good = JSON.parse(
+      Buffer.from(encodeRoomCode(payload()).slice('a2r1:'.length), 'base64url').toString('utf8')
+    );
+    good.roster[0].install = String(roster.install).slice(0, 40); // 20 hex chars lost
+    const tampered = 'a2r1:' + Buffer.from(JSON.stringify(good), 'utf8').toString('base64url');
+    expect(() => decodeRoomCode(tampered)).toThrow(/damaged in transit/);
   });
 
   it('still accepts a code from an older build, which has no checksum', () => {
@@ -92,17 +130,23 @@ describe('pairing code integrity', () => {
 });
 
 describe('checksum helpers', () => {
-  it('splitCode reports no checksum for an older code', () => {
-    expect(splitCode('abcdef')).toEqual({ payload: 'abcdef', checksum: null });
+  it('is stable, short enough to paste, and changes with the content', () => {
+    const a = { x: 1 };
+    expect(checksumOfPayload(a)).toBe(checksumOfPayload({ x: 1 }));
+    expect(checksumOfPayload(a)).toHaveLength(6);
+    expect(checksumOfPayload(a)).not.toBe(checksumOfPayload({ x: 2 }));
   });
 
-  it('is stable and short enough to paste', () => {
-    expect(checksumOf('hello')).toBe(checksumOf('hello'));
-    expect(checksumOf('hello')).toHaveLength(6);
-    expect(checksumOf('hello')).not.toBe(checksumOf('hellp'));
+  it('ignores the checksum field itself, so adding it cannot change it', () => {
+    const bare = { x: 1, y: 'two' };
+    expect(checksumOfPayload(withChecksum(bare))).toBe(checksumOfPayload(bare));
   });
 
-  it('assertIntact returns the payload untouched when it is good', () => {
-    expect(assertIntact(withChecksum('payload123'), 'room invite')).toBe('payload123');
+  it('accepts a payload with no checksum, which is how older codes keep working', () => {
+    expect(() => assertIntact({ x: 1 }, 'room invite')).not.toThrow();
+  });
+
+  it('rejects a payload whose checksum does not match', () => {
+    expect(() => assertIntact({ x: 1, [CHECKSUM_FIELD]: 'XXXXXX' }, 'room invite')).toThrow(/damaged in transit/);
   });
 });

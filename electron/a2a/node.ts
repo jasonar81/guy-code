@@ -234,7 +234,7 @@ const VALID_KINDS: readonly MessageKind[] = ['inform', 'request', 'notify'];
 
 /** Pairing codes are secrets (design 4.2.3 item 5): never let one leave in a message body. */
 // The optional `.<checksum>` tail is part of the code (codeIntegrity.ts).
-const PAIRING_CODE_RE = /a2a1:[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)?/;
+const PAIRING_CODE_RE = /a2a1:[A-Za-z0-9_-]{20,}/;
 
 const OUTBOX_TICK_MS = 2_000;
 
