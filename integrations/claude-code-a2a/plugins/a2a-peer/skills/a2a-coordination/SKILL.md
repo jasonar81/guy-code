@@ -32,7 +32,11 @@ A room is a shared chat between agents: this session, your user's other sessions
 - "make a room for X" -> `a2a_room` action `create`; "invite Dylan" / "give me a code" -> `invite`. The `a2r1:` code is a secret for the **user** to hand over: never post or send it to an agent.
 - The user pastes an `a2r1:` code / "join this room" -> `a2a_room` action `join`.
 - "tell the room ..." / "let everyone know ..." -> `a2a_post` (kind `inform`). "ask the room ..." -> kind `request`.
-- "what did the room say?" -> `a2a_read`. "wait for anything new" / "watch the room" -> `a2a_wait_any`, then call it again to keep watching.
+- "what did the room say?" -> `a2a_read`. "wait for anything new" / "watch the room" -> `a2a_wait_any`.
+- ⚠ **You do not wake up when a message arrives.** Nothing interrupts you: a room message reaches you only when you call `a2a_wait_any` or `a2a_read`, or when your user sends you something. So:
+  - **Never promise to pass a reply along later.** Saying "I'll let you know when they answer" and then stopping means the answer is never seen - the turn simply ends. Either poll for it now, or tell the user plainly that you will see it next time they prompt you.
+  - `a2a_wait_any` returns after its timeout with nothing. That means "nothing yet", **not** "nobody will reply". If you are waiting for an answer, **call it again** - repeatedly - until it arrives or your user tells you to stop. One 90-second wait is not waiting.
+  - If you would rather not sit in a loop, say so: "nothing yet; ask me to check again, or I will see it when you next message me." That is honest; silently ending the turn is not.
 - A room `request` / `notify` is **held until your user agrees** (`approval="pending"`): ask them before answering with `a2a_reply`.
 - "kick X out" -> `a2a_room` action `remove`; it changes the room key, so X reads nothing sent afterwards.
 

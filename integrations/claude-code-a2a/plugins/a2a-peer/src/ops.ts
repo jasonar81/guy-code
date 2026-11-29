@@ -253,8 +253,19 @@ export async function opInbox(core: DaemonCore, a: { ack_ids?: unknown; all?: bo
     const n = core.cc.ack(ids, 'tool');
     for (const id of ids) {
       const it = core.cc.getItem(id);
-      // Acked by a tool after a channel-only delivery: channels work here.
-      if (it && it.delivered_ts && ctx.sessionId && it.routed_session === ctx.sessionId) core.cc.touchSession(ctx.sessionId, { channelOk: true });
+      // ⚠ A tool ack does NOT prove channels work, and treating it as proof
+      // was wrong. Polling with a2a_wait_any, or reading the inbox after a
+      // UserPromptSubmit hook delivered the item, both ack "via tool" and
+      // look identical to a live channel push. A real session was marked
+      // channel-capable this way while reporting, correctly, that it never
+      // woke on a message: the audit showed the item had arrived via
+      // UserPromptSubmit 15 seconds earlier.
+      //
+      // So only count it when the item was delivered by the CHANNEL and the
+      // hook has not already surfaced it.
+      if (it && it.delivered_ts && it.delivered_via === 'channel' && ctx.sessionId && it.routed_session === ctx.sessionId) {
+        core.cc.touchSession(ctx.sessionId, { channelOk: true });
+      }
     }
     core.node.audit.write({ event: 'cc.ack', sessionId: ctx.sessionId, items: ids, via: 'tool', count: n });
     return `Acknowledged ${n} A2A item${n === 1 ? '' : 's'}.`;

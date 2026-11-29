@@ -122,8 +122,11 @@ export const MCP_TOOLS: ToolDef[] = [
   {
     name: 'a2a_wait',
     description:
-      'Block for up to timeout_s (max 600) until a task we sent finishes or needs input. Only for answers expected within minutes; for ' +
-      'anything longer, end your turn: the result arrives on its own. To wait for ANY new message (not one task), use a2a_wait_any.',
+      'Block for up to timeout_s (max 600) until a task we sent finishes or needs input. ' +
+      '⚠ The result does NOT arrive on its own: nothing wakes this session, so if you end your turn you never see it. ' +
+      'Returning with nothing means "not yet", not "never" - call this again to keep waiting. If you would rather not, ' +
+      'say plainly that you will see the answer next time your user messages you. ' +
+      'To wait for ANY new message (not one task), use a2a_wait_any.',
     inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, timeout_s: { type: 'integer' } }, required: ['task_id'] },
   },
   // ---- rooms (design 11b / 11c) ------------------------------------------------
@@ -188,7 +191,11 @@ export const MCP_TOOLS: ToolDef[] = [
       "agent messages this session, or a task you asked for gets an update - then return who sent it, which room, and what it says. " +
       'Use it for "wait for anything new", "watch the room", "wait for the other agents", "keep an eye on messages", "check for ' +
       'messages like you would Slack": handle what arrives, then call a2a_wait_any again to keep watching. Unread items return at ' +
-      'once. No AI cost while blocked; timeout_s max 600 (default 300). For longer, end your turn: messages also arrive on their own.',
+      'once. No AI cost while blocked; timeout_s max 600 (default 300). ' +
+      '⚠ NOTHING WAKES YOU: a message reaches you only through this tool, a2a_read, or your user prompting you. Returning with ' +
+      'nothing means "nothing yet", NOT "nobody will reply" - if you are waiting for an answer, CALL THIS AGAIN rather than ' +
+      'stopping. Never say you will pass a reply along later and then end your turn: you would never see it. If you do not want ' +
+      'to keep waiting, say plainly that you will see the reply next time your user messages you.',
     inputSchema: {
       type: 'object',
       properties: {

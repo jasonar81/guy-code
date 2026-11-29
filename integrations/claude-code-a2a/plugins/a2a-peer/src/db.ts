@@ -84,6 +84,14 @@ export function applyDaemonSchema(raw: Database): void {
   // RoomManager finds nothing to list and rooms silently switch themselves off.
   applyA2ARoomsSchema((q) => raw.exec(q));
   raw.exec(CC_SCHEMA_SQL);
+  // How an item reached the session. Only the channel path sets it, so a
+  // later tool ack can tell a real channel push apart from polling. Without
+  // it, acking after a2a_wait_any looked like proof that channels work, and
+  // a session was reported as channel-capable while it was in hook mode.
+  // ALTER TABLE is not idempotent, hence the column check.
+  if (!columnsOf('inbox').includes('delivered_via')) {
+    raw.exec('ALTER TABLE inbox ADD COLUMN delivered_via TEXT');
+  }
 }
 
 /** The prepare().run/all/get handle store.ts expects, over a sql.js database. */

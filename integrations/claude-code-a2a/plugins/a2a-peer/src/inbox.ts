@@ -51,6 +51,8 @@ export interface InboxRow {
   meta_json: string | null;
   created_ts: number | null;
   delivered_ts: number | null;
+  /** 'channel' when pushed live; null when the hook surfaced it instead. */
+  delivered_via: string | null;
   acked_ts: number | null;
   acked_via: string | null;
 }
@@ -192,8 +194,16 @@ export class CcStore {
     return held.length;
   }
 
+  /**
+   * Record that an item was pushed down the CHANNEL. Only the channel path
+   * calls this, which is what makes `delivered_via` trustworthy: a later
+   * tool ack can then tell a real channel push apart from polling, instead
+   * of treating both as proof that channels work.
+   */
   markDelivered(id: number): void {
-    this.db.prepare('UPDATE inbox SET delivered_ts = COALESCE(delivered_ts, ?) WHERE id = ?').run(this.now(), id);
+    this.db
+      .prepare("UPDATE inbox SET delivered_ts = COALESCE(delivered_ts, ?), delivered_via = COALESCE(delivered_via, 'channel') WHERE id = ?")
+      .run(this.now(), id);
   }
 
   ack(ids: number[], via: string): number {
