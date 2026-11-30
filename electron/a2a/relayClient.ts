@@ -163,6 +163,12 @@ export class RelayClient {
   private connectedSince: number | null = null;
   private pin: string | null;
   private session: string | null = null;
+  /**
+   * Generation whose `ready` event we have seen. `ready` (SSE) and the auth
+   * POST that yields `session` race each other, so whichever lands second
+   * completes the connection - see the `ready` handler.
+   */
+  private sawReady = -1;
   private stopped = true;
   private attempts = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
@@ -392,6 +398,7 @@ export class RelayClient {
     if (this.stopped) return;
     const gen = ++this.generation;
     this.session = null;
+    this.sawReady = -1; // a stale ready must not complete this new attempt
     this.setState('connecting');
     try {
       const sock = await this.openSocket(10_000);
@@ -461,7 +468,19 @@ export class RelayClient {
         void this.answerChallenge(gen, String(d.streamId ?? ''), String(d.nonce ?? ''));
         break;
       case 'ready':
-        if (gen !== this.generation || !this.session) return;
+        if (gen !== this.generation) return;
+        // ⚠ `ready` arrives on the SSE stream, but `this.session` is only set
+        // when the SEPARATE auth POST resolves. Those race. This used to
+        // `return` when the session was not set yet, dropping the event for
+        // good: the relay had us connected while the client sat in
+        // `connecting` for ever, with no lastError to show for it, and every
+        // post failed with "Not connected to the relay". Seen live after an
+        // upgrade - the relay logged agent_connected and stayed connected,
+        // while this side never reported ready.
+        // So record that it arrived and let whichever finishes last finish
+        // the connection.
+        this.sawReady = gen;
+        if (!this.session) return;
         this.attempts = 0;
         this.setState('connected', null);
         this.opts.log?.info('[a2a-relay] connected', this.opts.url);
@@ -504,6 +523,20 @@ export class RelayClient {
         return;
       }
       this.session = r.body.session;
+      // The other half of the race: if `ready` already came and went while
+      // this POST was in flight, it returned without connecting us. Finish
+      // the job here instead of waiting for an event that will never be
+      // sent again.
+      if (this.sawReady === gen && this.stateV !== 'connected') {
+        this.attempts = 0;
+        this.setState('connected', null);
+        this.opts.log?.info('[a2a-relay] connected', this.opts.url);
+        try {
+          this.opts.onReady?.();
+        } catch {
+          /* a failed rejoin must not kill the connection */
+        }
+      }
     } catch (e) {
       this.fail(gen, `relay login failed: ${describe(e)}`);
     }
