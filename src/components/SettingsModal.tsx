@@ -58,6 +58,8 @@ export function SettingsModal({ open, onClose }: Props) {
   // null while loading / on IPC failure (kept silent — the footer
   // just shows nothing in that case rather than a broken "v???").
   const [appVersion, setAppVersion] = useState<string | null>(null);
+  /** State of a manual "check for updates" click, for the footer button. */
+  const [updateCheck, setUpdateCheck] = useState<'idle' | 'checking' | 'found' | 'current' | 'error'>('idle');
 
   // Multi-key support lives in the global store so the Sidebar's budget pill
   // and the SessionContextMenu can share the same source of truth without an
@@ -412,6 +414,38 @@ export function SettingsModal({ open, onClose }: Props) {
               v{appVersion}
             </span>
           )}
+          {/* Check now. The background check only runs every 4 hours, so
+              after a release you could sit on an old build for most of a
+              day with no way to ask. The IPC already existed; only this
+              control was missing. */}
+          <button
+            type="button"
+            className="text-[10px] text-text-dim hover:text-text underline decoration-dotted disabled:opacity-50 disabled:no-underline"
+            disabled={updateCheck === 'checking'}
+            title="Ask GitHub for a newer release now, instead of waiting for the next automatic check (every 4 hours)."
+            onClick={async () => {
+              setUpdateCheck('checking');
+              try {
+                const s = await window.api.update.check();
+                // `available` covers downloading/ready too: anything other
+                // than "you are current" means there is something newer.
+                const newer = s && typeof s === 'object' && 'status' in s && s.status !== 'idle' && s.status !== 'error';
+                setUpdateCheck(newer ? 'found' : 'current');
+              } catch {
+                setUpdateCheck('error');
+              }
+            }}
+          >
+            {updateCheck === 'checking'
+              ? 'checking…'
+              : updateCheck === 'found'
+                ? 'update found - see the banner'
+                : updateCheck === 'current'
+                  ? 'up to date'
+                  : updateCheck === 'error'
+                    ? 'check failed - retry'
+                    : 'check for updates'}
+          </button>
           {savedAt && (
             <span className="text-[11px] text-text-dim mr-auto">Saved.</span>
           )}

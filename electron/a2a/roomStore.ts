@@ -223,9 +223,21 @@ export class RoomStore {
     this.db.prepare('UPDATE a2a_room_messages SET task_id = ? WHERE session_id = ? AND room_id = ? AND sender_fp = ? AND msg_id = ?').run(taskId, owner, roomId, senderFp, msgId);
   }
 
-  /** Highest inbox sequence number (rowid) so far: a wait-for-anything starts after it. */
+  /**
+   * Highest INBOUND sequence number (rowid) so far: a wait-for-anything
+   * starts after it.
+   *
+   * ⚠ Must ignore our own outgoing rows. This used to be MAX(rowid) over the
+   * whole table, and the usual pattern is "read their message, post a reply,
+   * then wait" - so our own reply always took the highest rowid and the
+   * cursor leapfrogged past the very message we had not consumed. Every
+   * subsequent poll then matched nothing (`rowid > afterSeq AND outgoing =
+   * 0`) and the session re-slept in a loop until its deadline, even though
+   * the message was sitting in the table. Seen live: an immediate reply,
+   * then a minute's sleep, then another, move after move.
+   */
   maxSeq(): number {
-    const r = this.db.prepare('SELECT MAX(rowid) AS n FROM a2a_room_messages').get<{ n: number | null }>();
+    const r = this.db.prepare('SELECT MAX(rowid) AS n FROM a2a_room_messages WHERE outgoing = 0').get<{ n: number | null }>();
     return Number(r?.n ?? 0);
   }
 
