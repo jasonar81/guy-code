@@ -44,7 +44,7 @@ import { setEscalationUi } from '../a2aTools';
 import type { TrustLevel } from './types';
 import { broadcastAgentEvent, broadcastStateChanged } from '../agentEvents';
 import { resolveSession, postSlackLine } from '../slackBridge';
-import { decideTimerWake, messageConcerns, renameInWait, type WaitA2AState, type WaitPort } from './waiters';
+import { decideTimerWake, messageConcerns, renameInWait, resumeAction, type WaitA2AState, type WaitPort } from './waiters';
 import type { PeerRow, TaskRow } from './store';
 import { A2A_SETTING, A2A_TLS_KEY_SECRET, normaliseRelayUrl, readA2AConfig, resolveAdvertiseHost, resolveBindAddress } from './config';
 import { generateSelfSignedCert, fingerprintOfPem, type TlsIdentity } from './tls';
@@ -163,12 +163,16 @@ function resumeWaiter(sessionId: string, note: string): void {
   const row = getSessionById(sessionId);
   if (!row || row.archived === 1) return;
   setSessionWaitA2A(sessionId, null);
-  if (row.state !== 'sleeping-tool' || isRunning(sessionId)) {
-    // Not actually asleep (the user started a turn meanwhile): hand the news
-    // over without starting a second turn.
+  if (resumeAction({ isRunning: isRunning(sessionId) }) === 'queue') {
+    // A turn is already running (the user started one while we waited): hand
+    // the news to it rather than starting a second turn.
     queueInterrupt(sessionId, note);
     return;
   }
+  // Clear any armed sleep BEFORE starting the turn. The row may not say
+  // 'sleeping-tool' yet - a message can arrive in the gap between the tool
+  // returning sleepUntil and the runtime parking the session - and that gap
+  // is exactly when this used to silently queue and leave the timer armed.
   setSessionWakeAt(sessionId, null);
   log.info(`[a2a] waking ${sessionId}: ${note.slice(0, 120)}`);
   void runUserTurn({

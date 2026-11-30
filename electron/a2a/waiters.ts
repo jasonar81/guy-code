@@ -73,6 +73,29 @@ export interface RoomMessageEvent {
  */
 export const INSTALL_OWNER = '@install';
 
+/**
+ * What to do with a session we are resuming: start a turn, or hand the note
+ * to a turn that is already running?
+ *
+ * ⚠ The subtlety that caused a real bug. The obvious test is "is the row in
+ * `sleeping-tool`?", and anything else gets queued as an interrupt. But a
+ * session that has called WaitForA2A is only parked a moment LATER - the
+ * tool returns `sleepUntil` and the runtime updates the row afterwards. A
+ * message landing in that gap sees a row that is neither running nor yet
+ * asleep, so it was queued into something nothing reads, `wake_at_ts` was
+ * left armed, and the session slept to its deadline with the answer sitting
+ * beside it. Observed live: 24 chess moves in a row reached the session only
+ * because the user prodded it.
+ *
+ * So the question is not "is it asleep?" but "is a turn already running?".
+ * If one is, queue - that is the case the branch was written for, and
+ * starting a second turn would be wrong. If not, wake it, whatever the row
+ * currently says.
+ */
+export function resumeAction(a: { isRunning: boolean }): 'start-turn' | 'queue' {
+  return a.isRunning ? 'queue' : 'start-turn';
+}
+
 /** Does a room message end this wait? */
 export function roomEventWakes(w: WaitA2AState, ev: RoomMessageEvent): boolean {
   if (!w.rooms || !w.rooms.owners.includes(ev.owner)) return false;
