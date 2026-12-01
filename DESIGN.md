@@ -159,6 +159,11 @@ gets them.
 6. **One success is not a fix** for anything intermittent. Measure a rate.
 7. **A test that has not failed proves nothing.** Make it fail against the old
    behaviour, then pass with the fix.
+8. **And the test must be the captured failure, not your theory of it.** A fix
+   once passed rule 7 — its test failed against the old code — and still did
+   not address the measured stall, because the test encoded the suspected
+   mechanism rather than the recorded timings. When you have a real capture (a
+   log line, a timestamp, a row id), replay *that*.
 
 Where these came from: three chess games played between a Guy Code session and a
 Claude Code session over A2A, plus five releases spent on one wake bug, on

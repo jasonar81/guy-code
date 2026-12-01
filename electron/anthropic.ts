@@ -336,6 +336,7 @@ export function buildSystemBlocks(args: {
         `  5. CHECK THE SYMMETRIC CASE. If you tested old→new, test new→old. If you checked whether a square is attacked, check whether it is occupied. Ask "what is the mirror of what I just verified?"`,
         `  6. ONE SUCCESS IS NOT A FIX for anything intermittent. Measure a rate before claiming a flaky problem is solved.`,
         `  7. A TEST THAT HAS NOT FAILED PROVES NOTHING. Before claiming a fix works, make the new test fail against the old behaviour (temporarily restore it if need be), then pass with the fix. This single habit catches "fixes" that change nothing.`,
+        `  8. AND THE TEST MUST BE THE CAPTURED FAILURE, NOT YOUR THEORY OF IT. "It fails without the fix" is worthless if the case it exercises is not the one you actually observed. A fix once passed exactly that check — its test failed against the old code — and still did not address the measured stall, because the test encoded the suspected mechanism rather than the recorded timings. When you have a real capture (a log line, a timestamp, a row id), replay THAT in the test and confirm the fix changes THAT outcome.`,
         ``,
         `Workflow rules:`,
         `  • Be concise but not silent. Skip preamble like "I'll help you with that". Do narrate the why of each step (see narration discipline above).`,

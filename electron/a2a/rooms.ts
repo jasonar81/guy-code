@@ -674,12 +674,9 @@ export class RoomManager {
       taskId = this.h.createInTask({ owner, room, kind, text, senderFp: sender.fingerprint, requesterTaskId: typeof body.taskId === 'string' ? body.taskId : null });
       this.h.rooms.setMessageTask(owner, room.room_id, sender.fingerprint, msgId, taskId);
     }
-    // Mark it seen at the moment we hand it over, so a wait armed afterwards
-    // starts AFTER this message rather than skipping it (see maxSeq).
-    this.h.rooms.markShown(owner, room.room_id, sender.fingerprint, msgId, this.h.now());
     this.h.audit.write({ event: 'room.message', sessionId: owner, room: room.room_id.slice(0, 6), from: short(sender.fingerprint), kind, taskId, text });
     const envelope = this.envelope(room, sender, kind, text, taskId);
-    this.deliver(owner, room, envelope);
+    this.deliver(owner, room, envelope, () => this.h.rooms.markShown(owner, room.room_id, sender.fingerprint, msgId, this.h.now()));
     this.h.changed();
   }
 
@@ -709,7 +706,14 @@ export class RoomManager {
    * 6.3 step 5): interrupt a running turn, start a turn when idle, queue
    * behind any other wait.
    */
-  private deliver(owner: string, room: RoomRow, envelope: string): void {
+  /**
+   * `onShown` is called only when the message genuinely reaches the model -
+   * a woken wait, a started turn, or a queued interrupt. NOT when the
+   * session has gone, where the message stays unread for A2ARead and must
+   * still be found by a later wait. Marking it shown at the top of the
+   * delivery path (the obvious place) silently loses exactly that case.
+   */
+  private deliver(owner: string, room: RoomRow, envelope: string, onShown?: () => void): void {
     const woke = this.h.waiters.onRoomMessage({ owner, roomId: room.room_id, note: this.waitNote(room, envelope) });
     // TEMPORARY instrumentation for the wake bug: wait.woke fired once in 83
     // real deliveries while every component tested correct in isolation, so
@@ -718,10 +722,16 @@ export class RoomManager {
       `[a2a-wake] deliver owner=${owner.slice(0, 8)} room=${room.room_id.slice(0, 10)} woke=${woke.sessions.length} inProcess=${woke.inProcess} waiting=${this.h.waiters.debugWaitingCount?.() ?? 'n/a'}`
     );
     for (const s of woke.sessions) this.h.audit.write({ event: 'wait.woke', sessionId: s, room: room.room_id.slice(0, 6), kind: 'room' });
-    if (woke.sessions.includes(owner) || woke.inProcess > 0) return;
+    if (woke.sessions.includes(owner) || woke.inProcess > 0) {
+      onShown?.(); // a waiting session was handed the message
+      return;
+    }
     const s = this.h.sessions.listSessions().find((r) => r.id === owner && r.archived === 0);
-    if (!s) return; // the session is gone; the message stays readable with A2ARead
+    // The session is gone. The message stays readable with A2ARead and must
+    // remain findable by a later wait, so deliberately do NOT mark it shown.
+    if (!s) return;
     const mode = deliveryMode(s, this.h.sessions.isRunning(s.id));
+    onShown?.();
     if (mode === 'turn' || mode === 'wake') this.h.sessions.startTurn(s, envelope);
     else {
       this.h.sessions.queueInterrupt(s.id, envelope);

@@ -29,6 +29,7 @@ describe('system prompt: reasoning discipline', () => {
     ['symmetric case', /CHECK THE SYMMETRIC CASE/],
     ['one success', /ONE SUCCESS IS NOT A FIX/],
     ['failing test', /A TEST THAT HAS NOT FAILED PROVES NOTHING/],
+    ['test the capture', /THE TEST MUST BE THE CAPTURED FAILURE, NOT YOUR THEORY OF IT/],
   ])('keeps the "%s" habit', (_name, re) => {
     expect(SRC).toMatch(re);
   });
