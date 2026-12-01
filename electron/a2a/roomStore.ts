@@ -237,8 +237,24 @@ export class RoomStore {
    * then a minute's sleep, then another, move after move.
    */
   maxSeq(): number {
-    const r = this.db.prepare('SELECT MAX(rowid) AS n FROM a2a_room_messages WHERE outgoing = 0').get<{ n: number | null }>();
+    // ⚠ Only messages already SHOWN to the model. "Exists" is not good
+    // enough: a reply delivered in the few hundred milliseconds between us
+    // posting and the wait row being written is in the table but has never
+    // been seen, and starting the wait after it means the wait skips the
+    // very message it is waiting for. Measured: peer replied in 3.7 s, the
+    // wait was recorded 8.2 s later, and the message was row 185 while the
+    // wait started from 185.
+    const r = this.db
+      .prepare('SELECT MAX(rowid) AS n FROM a2a_room_messages WHERE outgoing = 0 AND shown_ts IS NOT NULL')
+      .get<{ n: number | null }>();
     return Number(r?.n ?? 0);
+  }
+
+  /** Mark inbound messages as put in front of the model. */
+  markShown(owner: string, roomId: string, senderFp: string, msgId: string, now = Date.now()): void {
+    this.db
+      .prepare('UPDATE a2a_room_messages SET shown_ts = COALESCE(shown_ts, ?) WHERE session_id = ? AND room_id = ? AND sender_fp = ? AND msg_id = ?')
+      .run(now, owner, roomId, senderFp, msgId);
   }
 
   /** Incoming content messages after `seq` for these owners (oldest first). */

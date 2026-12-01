@@ -674,6 +674,9 @@ export class RoomManager {
       taskId = this.h.createInTask({ owner, room, kind, text, senderFp: sender.fingerprint, requesterTaskId: typeof body.taskId === 'string' ? body.taskId : null });
       this.h.rooms.setMessageTask(owner, room.room_id, sender.fingerprint, msgId, taskId);
     }
+    // Mark it seen at the moment we hand it over, so a wait armed afterwards
+    // starts AFTER this message rather than skipping it (see maxSeq).
+    this.h.rooms.markShown(owner, room.room_id, sender.fingerprint, msgId, this.h.now());
     this.h.audit.write({ event: 'room.message', sessionId: owner, room: room.room_id.slice(0, 6), from: short(sender.fingerprint), kind, taskId, text });
     const envelope = this.envelope(room, sender, kind, text, taskId);
     this.deliver(owner, room, envelope);

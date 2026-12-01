@@ -61,6 +61,10 @@ describe('wait-for-anything start cursor', () => {
 
   it('a wait started after replying still sees the next incoming message', () => {
     post(false, 'their move', 'm1');
+    // Their move was shown to us - that is why we are replying to it. Without
+    // this the cursor correctly still returns it, because an arrived-but-
+    // unseen message is exactly what the wait must not skip (shownCursor.test).
+    store.markShown('sess-1', 'r-1', 'them', 'm1');
     post(true, 'our reply', 'm2');
 
     const afterSeq = store.maxSeq(); // what WaitForA2A records

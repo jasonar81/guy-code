@@ -116,6 +116,9 @@ export const A2A_P2_COLUMNS: ReadonlyArray<readonly [table: string, column: stri
   ['a2a_outbox', 'task_id', 'TEXT'],
   ['a2a_outbox', 'created_ts', 'INTEGER'],
   ['a2a_outbox', 'expires_ts', 'INTEGER'],
+  // When a room message was actually put in front of the model, which is not
+  // the same as when it arrived - see the column comment in A2A_ROOMS_SQL.
+  ['a2a_room_messages', 'shown_ts', 'INTEGER'],
 ];
 
 export const A2A_P2_INDEX_SQL = `
@@ -256,6 +259,12 @@ export const A2A_ROOMS_SQL = `
     outgoing INTEGER NOT NULL DEFAULT 0,
     task_id TEXT,
     ts INTEGER,
+    -- When this message was actually put in front of the model. NOT the same
+    -- as "it exists": a wait used to start from the highest row that existed,
+    -- which silently included a message delivered a few hundred milliseconds
+    -- earlier that the model had never been shown - so the wait skipped the
+    -- very message it was waiting for. Null means not shown yet.
+    shown_ts INTEGER,
     PRIMARY KEY (session_id, room_id, sender_fp, msg_id)
   );
   CREATE INDEX IF NOT EXISTS a2a_room_messages_ts ON a2a_room_messages(session_id, room_id, ts);

@@ -1226,6 +1226,20 @@ function migrate(d: Database) {
       // session private keys go to secret storage, never these tables.
       up: (dd) => applyA2ARoomsSchema((sql) => dd.exec(sql)),
     },
+    {
+      version: 19,
+      // `a2a_room_messages.shown_ts`: when a message was actually put in
+      // front of the model, as distinct from when it arrived. A wait used to
+      // start from the highest row that EXISTED, which could include a reply
+      // delivered milliseconds earlier that had never been seen - so the wait
+      // skipped the very message it was waiting for. Everything already in
+      // the table is backfilled as shown, so upgrading does not replay old
+      // conversations. The column add is guarded by PRAGMA table_info.
+      up: (dd) => {
+        applyA2AP2Schema((sql) => dd.exec(sql), (table) => tableColumns(dd, table));
+        dd.exec('UPDATE a2a_room_messages SET shown_ts = ts WHERE shown_ts IS NULL');
+      },
+    },
   ];
 
   for (const m of migrations) {
