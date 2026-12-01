@@ -328,6 +328,22 @@ const WAIT_FOR_A2A: ToolDef = {
     // running, which queues an interrupt rather than starting a turn.
     const landed = n.alreadySatisfied(state);
     if (landed) return landed.replace('Continuing.', 'Already done; continuing.');
+
+    // ⚠ A message that arrived WHILE THIS TURN WAS RUNNING is an interrupt,
+    // sitting in an in-memory queue that only the start of the next turn
+    // drains. Parking here leaves it unread - and because delivery already
+    // marked it shown, no cursor or poll will ever report it either. The
+    // session then sleeps to its deadline on a message that is sitting right
+    // there. Captured live:
+    //   20:05:45.741  their move delivered (turn still running -> interrupt)
+    //   20:05:46.613  this wait armed, 872 ms later
+    //   20:06:46 .. 20:09  "nothing yet", three times, while it sat unread
+    // So: never sleep with an interrupt pending. Return instead, and the
+    // runtime hands it over as it would at any turn boundary.
+    const { peekInterrupts } = await import('./agent');
+    if (peekInterrupts(ctx.sessionId) > 0) {
+      return 'WaitForA2A: a message arrived while this turn was running, so there is no need to wait - read it and carry on.';
+    }
     const what = state.rooms
       ? state.rooms.roomIds.length
         ? `a new message in ${state.rooms.roomIds.length} room${state.rooms.roomIds.length > 1 ? 's' : ''}`

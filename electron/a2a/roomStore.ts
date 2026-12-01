@@ -268,7 +268,16 @@ export class RoomStore {
     }
     return this.db
       .prepare(
-        `SELECT rowid AS seq, * FROM a2a_room_messages WHERE session_id IN (${owners.map(() => '?').join(', ')}) AND rowid > ? AND outgoing = 0
+        // ⚠ `rowid > ?` alone is not enough, and that gap caused a long-lived
+        // stall. The snapshot is taken when a wait is armed, which happens
+        // AFTER the message being replied to has arrived - so that message
+        // sits below the cursor and the poll reported "nothing yet" while it
+        // was sitting in the table. The wake path asks "has this been shown?"
+        // and the poll asked "is it newer than the snapshot?": two
+        // definitions of unseen, in two code paths, which is the shape of
+        // bug that keeps recurring here. Either condition now counts it as
+        // new, so the two agree.
+        `SELECT rowid AS seq, * FROM a2a_room_messages WHERE session_id IN (${owners.map(() => '?').join(', ')}) AND (rowid > ? OR shown_ts IS NULL) AND outgoing = 0
            AND type = 'msg'${roomSql} ORDER BY rowid LIMIT 20`
       )
       .all<RoomMessageRow & { seq: number }>(...args);

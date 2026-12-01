@@ -154,8 +154,12 @@ gets them.
    include options that contradict the plan.
 4. **Re-derive state.** Rigorous reasoning over a stale picture is worse than
    sloppy reasoning over a fresh one, because it looks sound.
-5. **Check the symmetric case.** Tested old→new? Test new→old. Checked whether a
-   square is attacked? Check whether it is occupied.
+5. **Check both halves of any claim** — the most common error, and not a
+   debugging habit: counting defenders but not attackers; tracing where a change
+   lands but not what its departure exposes; finding sources that support a
+   claim but not those that refute it; confirming a result holds but not that
+   the baseline was run right; a passage consistent with chapter 3 but not
+   chapter 7. Name the other half and check it.
 6. **One success is not a fix** for anything intermittent. Measure a rate.
 7. **A test that has not failed proves nothing.** Make it fail against the old
    behaviour, then pass with the fix.
@@ -164,6 +168,14 @@ gets them.
    not address the measured stall, because the test encoded the suspected
    mechanism rather than the recorded timings. When you have a real capture (a
    log line, a timestamp, a row id), replay *that*.
+9. **When a diagnosis keeps being wrong, the layer is wrong.** One bug took nine
+   attempts; the first eight all assumed the layer the first theory had pointed
+   at. After the *second* wrong diagnosis of one symptom, stop refining and ask
+   what else could produce exactly this observation — then go and watch it
+   happen. A screenshot settled in one glance what eight rounds of inference
+   had not.
+10. **Report what you verified, not what you expect.** "I ran it and X" or "I
+    have not checked this yet" — never imply a check you skipped.
 
 Where these came from: three chess games played between a Guy Code session and a
 Claude Code session over A2A, plus five releases spent on one wake bug, on

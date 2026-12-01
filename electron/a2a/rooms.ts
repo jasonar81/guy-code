@@ -730,6 +730,11 @@ export class RoomManager {
     // The session is gone. The message stays readable with A2ARead and must
     // remain findable by a later wait, so deliberately do NOT mark it shown.
     if (!s) return;
+    // Starting a turn or queueing an interrupt DOES put the message in front
+    // of the model, so it counts as shown - a wait armed afterwards must not
+    // report it again. (Tried the opposite: it makes every wait return the
+    // message it was already answering, which the "already-seen messages do
+    // not count" test correctly rejects.)
     const mode = deliveryMode(s, this.h.sessions.isRunning(s.id));
     onShown?.();
     if (mode === 'turn' || mode === 'wake') this.h.sessions.startTurn(s, envelope);
@@ -828,6 +833,10 @@ export class RoomManager {
     if (!room) return null;
     const m = this.h.rooms.getMember(row.session_id, row.room_id, row.sender_fp);
     const sender = m ?? { display_name: null, session_label: null, fingerprint: row.sender_fp, agent_kind: null };
+    // Mark every row we are about to report. Without this they stay unseen
+    // and the poll returns them again on the next tick, for ever - the
+    // mirror of the bug being fixed, so both halves must move together.
+    for (const r of rows) this.h.rooms.markShown(r.session_id, r.room_id, r.sender_fp, r.msg_id, this.h.now());
     const more = rows.length > 1 ? `\n(${rows.length - 1} more new message${rows.length > 2 ? 's' : ''}; use A2ARead to see them.)` : '';
     return this.waitNote(room, this.envelope(room, sender, (row.kind as MessageKind) || 'inform', row.text ?? '', row.task_id)) + more;
   }
