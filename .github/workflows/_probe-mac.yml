@@ -1,0 +1,11 @@
+name: _probe-mac
+on: workflow_dispatch
+jobs:
+  intel:
+    runs-on: macos-13
+    steps:
+      - run: echo "intel runner alive"; uname -m
+  arm:
+    runs-on: macos-latest
+    steps:
+      - run: echo "arm runner alive"; uname -m
