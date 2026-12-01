@@ -349,4 +349,18 @@ export class Waiters {
   onRoomMessage(ev: RoomMessageEvent): { sessions: string[]; inProcess: number } {
     return wakeOnRoomMessage(this.inProcess, this.port, ev);
   }
+
+  /**
+   * TEMPORARY: how many persistent waits the port can see right now, for the
+   * wake-bug instrumentation in rooms.deliver(). Remove with that log line.
+   */
+  debugWaitingCount(): string {
+    if (!this.port) return 'NO-PORT';
+    try {
+      const rows = this.port.listWaiting();
+      return `${rows.length}[${rows.map((r) => `${r.sessionId.slice(0, 8)}:${r.state.rooms ? 'rooms' : 'tasks'}`).join(',')}]`;
+    } catch (e) {
+      return `THREW:${(e as Error).message.slice(0, 40)}`;
+    }
+  }
 }

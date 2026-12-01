@@ -708,6 +708,12 @@ export class RoomManager {
    */
   private deliver(owner: string, room: RoomRow, envelope: string): void {
     const woke = this.h.waiters.onRoomMessage({ owner, roomId: room.room_id, note: this.waitNote(room, envelope) });
+    // TEMPORARY instrumentation for the wake bug: wait.woke fired once in 83
+    // real deliveries while every component tested correct in isolation, so
+    // record what the live chain actually saw. Remove once diagnosed.
+    this.h.log?.info(
+      `[a2a-wake] deliver owner=${owner.slice(0, 8)} room=${room.room_id.slice(0, 10)} woke=${woke.sessions.length} inProcess=${woke.inProcess} waiting=${this.h.waiters.debugWaitingCount?.() ?? 'n/a'}`
+    );
     for (const s of woke.sessions) this.h.audit.write({ event: 'wait.woke', sessionId: s, room: room.room_id.slice(0, 6), kind: 'room' });
     if (woke.sessions.includes(owner) || woke.inProcess > 0) return;
     const s = this.h.sessions.listSessions().find((r) => r.id === owner && r.archived === 0);
