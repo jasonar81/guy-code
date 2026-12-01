@@ -6,7 +6,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const PLUGIN_VERSION = '0.1.0';
+// Stamped by build.mjs from the Guy Code package.json, so the daemon, the
+// MCP server and plugin.json always report the release they shipped in.
+// Claude Code only hands users a new copy of a plugin when its version
+// changes; a hardcoded string here is why updates used to need a manual
+// cache copy. The fallback is for running the TypeScript unbuilt (tests).
+declare const __PLUGIN_VERSION__: string | undefined;
+export const PLUGIN_VERSION: string = typeof __PLUGIN_VERSION__ === 'string' ? __PLUGIN_VERSION__ : '0.0.0-dev';
 
 /**
  * ${CLAUDE_PLUGIN_DATA} (Claude Code exports it to hooks and stdio MCP

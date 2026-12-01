@@ -137,6 +137,19 @@ export interface DaemonConfig {
 
 const truthy = (v: unknown) => v === true || v === 'true' || v === '1' || v === 1;
 
+/**
+ * The relay everyone on the team uses, and the plugin.json userConfig
+ * defaults for it. These MUST live in code as well as in plugin.json:
+ * Claude Code does not export a userConfig default to the process until the
+ * user has saved the option, so a fresh `claude plugin install` from a shell
+ * (no configure dialog) reached the daemon with no relay settings at all -
+ * measured: "Relay: off" - and rooms, which only work through the relay,
+ * silently did nothing. An explicit "false" or "" from config.json or the
+ * user's saved option still turns the relay off.
+ */
+export const DEFAULT_RELAY_URL = 'https://10.30.139.32:7429';
+const DEFAULT_RELAY_ENABLED = true;
+
 export function readConfig(dir: string, envIn: NodeJS.ProcessEnv = process.env): DaemonConfig {
   // An unset userConfig option may arrive as the literal "${user_config.x}"
   // (.mcp.json substitution); treat that as unset.
@@ -172,8 +185,11 @@ export function readConfig(dir: string, envIn: NodeJS.ProcessEnv = process.env):
     bind: String(file.bind ?? env.CLAUDE_PLUGIN_OPTION_BIND ?? '').trim(),
     allowCidrs: cidrs.length ? cidrs : [...DEFAULT_ALLOW_CIDRS],
     advertiseHost: typeof file.advertiseHost === 'string' ? file.advertiseHost : undefined,
-    relayUrl: normaliseRelayUrl(String(file.relayUrl ?? env.CLAUDE_PLUGIN_OPTION_RELAY_URL ?? '')),
-    relayEnabled: truthy(file.relayEnabled ?? env.CLAUDE_PLUGIN_OPTION_RELAY_ENABLED),
+    // `??` on purpose: an option the user SET to "" or false is honoured; only
+    // an option never set at all (undefined, or the unsubstituted
+    // "${user_config.x}" filtered out above) falls back to the default.
+    relayUrl: normaliseRelayUrl(String(file.relayUrl ?? env.CLAUDE_PLUGIN_OPTION_RELAY_URL ?? DEFAULT_RELAY_URL)),
+    relayEnabled: truthy(file.relayEnabled ?? env.CLAUDE_PLUGIN_OPTION_RELAY_ENABLED ?? DEFAULT_RELAY_ENABLED),
     relayCertSha256: String(file.relayCertSha256 ?? env.CLAUDE_PLUGIN_OPTION_RELAY_CERT_SHA256 ?? '')
       .replace(/[^0-9a-fA-F]/g, '')
       .toLowerCase(),

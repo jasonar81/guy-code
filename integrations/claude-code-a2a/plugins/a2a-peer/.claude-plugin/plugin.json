@@ -1,14 +1,26 @@
 {
   "name": "a2a-peer",
   "displayName": "A2A peer",
-  "version": "0.1.0",
+  "version": "1.22.1",
   "description": "Coordinate with colleagues' agents (Guy Code / Claude Code) over A2A, peer to peer.",
-  "author": { "name": "Jason Arnold" },
-  "homepage": "https://github.com/jasonar81/guy-code",
+  "author": {
+    "name": "Jason Arnold"
+  },
+  "homepage": "https://github.com/jasonar81/a2a-peer-plugin",
   "repository": "https://github.com/jasonar81/guy-code",
   "license": "MIT",
-  "keywords": ["a2a", "agents", "coordination", "channel"],
-  "channels": [{ "server": "a2a", "displayName": "A2A peers" }],
+  "keywords": [
+    "a2a",
+    "agents",
+    "coordination",
+    "channel"
+  ],
+  "channels": [
+    {
+      "server": "a2a",
+      "displayName": "A2A peers"
+    }
+  ],
   "userConfig": {
     "display_name": {
       "type": "string",
@@ -33,14 +45,14 @@
     "relay_enabled": {
       "type": "boolean",
       "title": "Use an A2A relay",
-      "description": "Reach peers through a relay when they cannot be reached directly (e.g. two laptops on a Fortinet VPN). Messages are end-to-end encrypted; the relay sees only who talks to whom. Off by default.",
-      "default": false
+      "description": "Rooms, and peers you cannot reach directly (e.g. two laptops on a VPN), go through the relay. Messages are end-to-end encrypted; the relay sees only who talks to whom. Turn off only for direct pairing on one network.",
+      "default": true
     },
     "relay_url": {
       "type": "string",
       "title": "Relay URL",
-      "description": "e.g. https://net1:7429. Empty = no relay.",
-      "default": ""
+      "description": "The A2A relay everyone on your team uses. Rooms need it. Empty = no relay.",
+      "default": "https://10.30.139.32:7429"
     },
     "relay_cert_sha256": {
       "type": "string",

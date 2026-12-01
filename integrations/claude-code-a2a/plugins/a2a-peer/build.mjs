@@ -8,7 +8,7 @@
 // needs nothing but `node` (>= 20) and no `npm install`. Electron is never
 // imported by any of these entry points; the build fails if it is.
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,20 @@ const out = join(here, 'dist');
 const require = createRequire(import.meta.url);
 mkdirSync(out, { recursive: true });
 
+// The plugin's version is Guy Code's version. Claude Code gives users a new
+// copy of a plugin only when this string changes, so it must move on every
+// release - a fixed "0.1.0" meant nobody ever received an update.
+const repoRoot = join(here, '..', '..', '..', '..');
+const version = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).version;
+const manifestPath = join(here, '.claude-plugin', 'plugin.json');
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+if (manifest.version !== version) {
+  manifest.version = version;
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
 await build({
+  define: { __PLUGIN_VERSION__: JSON.stringify(version) },
   entryPoints: ['daemon', 'mcp', 'hook', 'cli'].map((n) => join(here, 'src', `${n}.ts`)),
   outdir: out,
   bundle: true,
@@ -40,4 +53,4 @@ await build({
 });
 
 copyFileSync(require.resolve('sql.js/dist/sql-wasm.wasm'), join(out, 'sql-wasm.wasm'));
-console.log(`a2a-peer built into ${out}`);
+console.log(`a2a-peer ${version} built into ${out}`);
