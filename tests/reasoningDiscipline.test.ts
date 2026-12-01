@@ -1,0 +1,47 @@
+/**
+ * The reasoning-discipline section must stay in the shipped system prompt.
+ *
+ * These seven habits were not invented: each one is a failure that actually
+ * happened and cost something. They were originally written only into the
+ * local memory tree, which helps one install and nobody else - Jason's
+ * point: "if you don't write that down somewhere in the code for guy code,
+ * how will it help other sessions or other people running guy code?"
+ *
+ * So they ship in the prompt, and this test stops them being quietly
+ * dropped or watered down in a later edit.
+ */
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const SRC = readFileSync(join(__dirname, '..', 'electron', 'anthropic.ts'), 'utf8');
+
+describe('system prompt: reasoning discipline', () => {
+  it('ships the section', () => {
+    expect(SRC).toMatch(/CRITICAL — reasoning discipline/);
+  });
+
+  it.each([
+    ['close the loop', /CLOSE THE LOOP\. A correct finding must govern your very next action/],
+    ['measure first', /MEASURE BEFORE THEORISING/],
+    ['enumerate', /ENUMERATE BEFORE COMMITTING/],
+    ['re-derive state', /RE-DERIVE STATE, DON'T TRUST YOUR RUNNING SUMMARY/],
+    ['symmetric case', /CHECK THE SYMMETRIC CASE/],
+    ['one success', /ONE SUCCESS IS NOT A FIX/],
+    ['failing test', /A TEST THAT HAS NOT FAILED PROVES NOTHING/],
+  ])('keeps the "%s" habit', (_name, re) => {
+    expect(SRC).toMatch(re);
+  });
+
+  it('keeps the concrete evidence, not just the slogans', () => {
+    // A rule with no example behind it gets rationalised away. These are the
+    // specific incidents that produced the rules.
+    expect(SRC).toMatch(/six wrong diagnoses/);
+    expect(SRC).toMatch(/the test must fail against the old code first/);
+    expect(SRC).toMatch(/instrument the live path/);
+  });
+
+  it('sits before the workflow rules, where it is read as setup not postscript', () => {
+    expect(SRC.indexOf('reasoning discipline')).toBeLessThan(SRC.indexOf('Workflow rules:'));
+  });
+});

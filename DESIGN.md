@@ -133,6 +133,38 @@ On-demand via synthetic `recall_memory(query)` tool: simple substring + small
 embedding match over MEMORY.md leaf descriptions. Loaded leaves displayed in
 right pane so it's observable.
 
+## Reasoning discipline (shipped in the system prompt)
+
+Seven habits in `electron/anthropic.ts`, guarded by `tests/reasoningDiscipline.test.ts`.
+They are not aspirations: each is a failure that happened and cost something, and
+they live in the prompt rather than in one user's memory tree so every install
+gets them.
+
+1. **Close the loop.** A correct finding must govern the very next action. The
+   costliest observed failure is producing the right conclusion and not acting on
+   it — writing "the test must fail against the old code first" and then shipping
+   without that check (the fix did nothing); proving a square undefended and two
+   sentences later calling it "an even trade".
+2. **Measure before theorising.** For "X doesn't happen", read the log, query the
+   DB, count the events *first*. One bug cost six wrong diagnoses in a row, every
+   one from reading source; the app log answered it in a line. If every part tests
+   correct in isolation but the whole fails, stop reading and instrument.
+3. **Enumerate before committing.** The model generates candidates that fit the
+   plan it already has, then evaluates those correctly. Write the list first and
+   include options that contradict the plan.
+4. **Re-derive state.** Rigorous reasoning over a stale picture is worse than
+   sloppy reasoning over a fresh one, because it looks sound.
+5. **Check the symmetric case.** Tested old→new? Test new→old. Checked whether a
+   square is attacked? Check whether it is occupied.
+6. **One success is not a fix** for anything intermittent. Measure a rate.
+7. **A test that has not failed proves nothing.** Make it fail against the old
+   behaviour, then pass with the fix.
+
+Where these came from: three chess games played between a Guy Code session and a
+Claude Code session over A2A, plus five releases spent on one wake bug, on
+2026-11-30. The chess was the better diagnostic — it isolated the habits from the
+domain, and the same four failures showed up in both.
+
 ## Audit trail
 
 Every tool call logged to `audit_events` table with full input + output ref.
