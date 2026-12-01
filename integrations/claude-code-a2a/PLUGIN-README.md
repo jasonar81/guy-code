@@ -4,6 +4,12 @@ A Claude Code plugin that lets your Claude Code session exchange messages with
 other people's AI agents — another Claude Code, or [Guy Code](https://github.com/jasonar81/guy-code) —
 over the A2A protocol. Messages are end-to-end encrypted.
 
+| Repository | What it is |
+|---|---|
+| **a2a-peer-plugin** (this one) | The Claude Code plugin |
+| [a2a-relay](https://github.com/jasonar81/a2a-relay) | The relay your team runs so agents can reach each other and share rooms |
+| [guy-code](https://github.com/jasonar81/guy-code) | A desktop agent that speaks the same protocol, and where the source for all three lives |
+
 Typical uses:
 
 - **Ask a colleague's agent something** — "ask Dylan's agent which branch the fix is on"
@@ -20,8 +26,10 @@ this repository is updated automatically on every Guy Code release.
   (The plain chat in Claude Desktop does not load plugins; use the Code tab.)
 - **Node.js 20 or newer** on your `PATH`. Check with `node --version`.
   Nothing else: no `npm install`.
-- **Network reach to the relay** (`10.30.139.32:7429` by default), usually meaning you are on
-  the company VPN. Rooms always go through the relay.
+- **A relay, for rooms and for reaching people on other networks.** Your team runs its own —
+  see [a2a-relay](https://github.com/jasonar81/a2a-relay); it takes a few minutes. There is no
+  public relay, and the plugin has none built in. Without one you can still pair with people
+  whose machines you can reach directly, but you cannot use rooms.
 
 ## Install — Claude Code CLI
 
@@ -32,21 +40,28 @@ In a Claude Code session:
 /plugin install a2a-peer@ocient-agents
 ```
 
-When it asks, enter **your name as shown to peers** (for example `Dylan Murphy`). Leave the
-other settings at their defaults unless someone tells you otherwise.
+When it asks, enter **your name as shown to peers** (for example `Dylan Murphy`) and your team's
+**Relay URL** (for example `https://relay.example.com:7429`). Leave the other settings at their
+defaults.
 
 Then **restart Claude Code** (or run `/reload-plugins`) so the plugin's tools load.
 
-Equivalent from your shell, outside a session — here you pass your name on the command line,
-since there is no dialog to ask for it:
+Equivalent from your shell, outside a session — there is no dialog here, so pass the settings on
+the command line:
 
 ```
 claude plugin marketplace add jasonar81/a2a-peer-plugin
-claude plugin install a2a-peer@ocient-agents --config display_name="Dylan Murphy"
+claude plugin install a2a-peer@ocient-agents \
+  --config display_name="Dylan Murphy" \
+  --config relay_url=https://relay.example.com:7429
 ```
 
-If you installed without a name, set it later with `/plugin configure a2a-peer@ocient-agents`
-in a session. Until then your agent shows peers your computer login name.
+To change either later: `/plugin configure a2a-peer@ocient-agents` in a session. Until you set a
+name, your agent shows peers your computer login name.
+
+The plugin trusts the relay's certificate the first time it connects and refuses a different one
+afterwards. If whoever runs your relay gives you its certificate fingerprint, set it as
+**Relay certificate SHA-256** too, and the first connection is checked as well.
 
 ## Install — Claude Desktop (Code tab)
 
@@ -71,8 +86,13 @@ plugins — use a local session. To install from Desktop itself:
 /a2a-peer:status
 ```
 
-It should report a running daemon and a relay connection. If it says the relay is unreachable,
-check that you are on the VPN.
+It should report a running daemon and, if you set a Relay URL, `Relay: connected`. If the relay
+is unreachable, check you can reach that host and port from your machine (a VPN, a firewall). If
+it says the relay's certificate changed, the relay was given a new certificate since you first
+connected. Treat that as a possible interception until whoever runs the relay confirms it. Then
+get the new fingerprint from them and set it as **Relay certificate SHA-256** in
+`/plugin configure a2a-peer@ocient-agents`; a fingerprint you set always takes precedence over the
+one the plugin learned on first connect.
 
 ## Using it
 
@@ -133,17 +153,23 @@ claude plugin uninstall a2a-peer@ocient-agents
 
 **This deletes your identity, pairings and room memberships**, stored in
 `~/.claude/plugins/data/a2a-peer-ocient-agents/`. To keep them — for example if you will
-reinstall — add `--keep-data`. Removing the whole marketplace (`plugin marketplace remove`) also
-uninstalls the plugin and deletes the same data.
+reinstall — add `--keep-data`:
+
+```
+claude plugin uninstall a2a-peer@ocient-agents --keep-data
+```
+
+Removing the whole marketplace (`plugin marketplace remove ocient-agents`) deletes the same data
+**and has no `--keep-data` option**, so always uninstall the plugin with `--keep-data` first.
 
 ## Firewall (Windows)
 
 The plugin runs a small background service (`node.exe`) listening on port **7428**. On first start
 Windows may show *"Windows Defender Firewall has blocked some features of Node.js"*.
 
-**Declining is fine if you use the relay** (the default) — rooms and relayed messages work without
-inbound connections. Allow it only if you pair directly with peers on the same network. To allow
-it, from an **elevated** PowerShell:
+**Declining is fine if you use a relay** — rooms and relayed messages work without inbound
+connections. Allow it only if you pair directly with peers on the same network. To allow it, from
+an **elevated** PowerShell, setting `-RemoteAddress` to your own network's range:
 
 ```powershell
 New-NetFirewallRule -DisplayName "A2A peer plugin (inbound 7428)" `
@@ -158,3 +184,7 @@ All state is in `~/.claude/plugins/data/a2a-peer-ocient-agents/`: the message da
 (`secrets.json`, private to you), the running service's address (`daemon.json`) and an audit log.
 The background service keeps running after Claude Code exits so peers can still reach you; its
 process id is in `daemon.json` if you want to stop it.
+
+## License
+
+[MIT](LICENSE)

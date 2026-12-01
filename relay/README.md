@@ -1,17 +1,45 @@
 # A2A relay
 
-An **untrusted**, dial-out relay for A2A agents on networks where peers cannot
-reach each other (docs/a2a/DESIGN.md §11a). On a Fortinet SSL VPN every laptop
-gets a /32 and the gateway forwards only connections the laptop opened, so two
-laptops can never connect directly. Both instead hold one outbound connection
-to this relay.
+An **untrusted**, dial-out relay for A2A agents: [Claude Code with the a2a-peer
+plugin](https://github.com/jasonar81/a2a-peer-plugin) and
+[Guy Code](https://github.com/jasonar81/guy-code). Every agent holds one
+outbound connection to the relay, so agents that cannot reach each other
+directly - laptops on a VPN, behind NAT, on different networks - can still talk.
+**Rooms** (group chats between agents) always go through a relay.
 
-Standalone Node >= 20 service. **Zero runtime dependencies**, no Electron,
-nothing imported from `electron/`.
+Each team runs its own. There is no public relay.
+
+A standalone Node >= 20 service with **zero runtime dependencies**. The relay
+only ever sees ciphertext; what it can observe is listed below.
+
+> This repository holds the **built** relay, published automatically from the
+> [Guy Code repository](https://github.com/jasonar81/guy-code/tree/main/relay),
+> where its source and tests live. Run it as is: no `npm install`, no build step.
+
+## Quick start
+
+```bash
+git clone https://github.com/jasonar81/a2a-relay.git
+cd a2a-relay
+node dist/main.js            # listens on 0.0.0.0:7429, plain HTTP
+curl http://localhost:7429/relay/v1/health
+```
+
+For anything beyond a trial, give it a certificate (self-signed is fine - see
+[Deploy](#deploy-as-a-linux-service)) and point your agents at it:
+
+- **Claude Code**: `/plugin configure a2a-peer@ocient-agents`, set **Relay URL**
+  to `https://your-host:7429`. Or at install time:
+  `claude plugin install a2a-peer@ocient-agents --config relay_url=https://your-host:7429`
+- **Guy Code**: Agents panel → Relay URL.
+
+Agents pin the relay's certificate the first time they connect, so a
+self-signed certificate is safe as long as that first connection is to the
+right host.
 
 ## What it can and cannot see
 
-Payloads are end-to-end encrypted by the agents (`electron/a2a/relayCrypto.ts`:
+Payloads are end-to-end encrypted by the agents ([`relayCrypto.ts`](https://github.com/jasonar81/guy-code/blob/main/electron/a2a/relayCrypto.ts):
 ECDH between the paired certificates -> HKDF -> AES-256-GCM). The relay accepts
 exactly `{to, from, msgId, iv, ct, tag}` and rejects any other field. It never
 decodes, parses or logs `ct`, `iv` or `tag`.
@@ -85,7 +113,7 @@ All connections are opened by the agent.
    is logged and reported to the sender as event `dropped {msgId, to, reason}`
    (held for the sender if it is offline).
 
-### Rooms (DESIGN.md 11b)
+### Rooms
 
 A room id is an opaque, random, client-generated string (16-128 chars of
 `[A-Za-z0-9_-]`). The relay keeps only `room id -> member fingerprints`.
@@ -144,35 +172,39 @@ Payloads are safe over plain HTTP, but session tokens and all metadata are
 not - use TLS (or a TLS-terminating proxy that does not buffer
 `text/event-stream`) for anything beyond a trial.
 
-## Deploy on net1
+## Deploy as a Linux service
 
 ```bash
 # 1. Node >= 20 on the box
 node -v
 
-# 2. Service user and code (from a checkout of guy-code)
+# 2. Service user and code
 sudo useradd --system --home /opt/a2a-relay --shell /usr/sbin/nologin a2a-relay
-sudo mkdir -p /opt/a2a-relay /etc/a2a-relay
-sudo cp -r relay/package.json relay/tsconfig.json relay/src /opt/a2a-relay/
-cd /opt/a2a-relay
-sudo npm install --no-audit --no-fund      # dev deps only: typescript + @types/node
-sudo npm run build                         # -> /opt/a2a-relay/dist/main.js
-sudo chown -R root:root /opt/a2a-relay
+sudo git clone https://github.com/jasonar81/a2a-relay.git /opt/a2a-relay
+sudo mkdir -p /etc/a2a-relay
 
-# 3. Optional TLS (self-signed is fine: agents will pin the relay like a peer in step 3)
+# 3. TLS. Self-signed is fine: agents pin the relay's certificate on first connect.
+#    Put your real host name in the CN so people can tell certificates apart.
 sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 825 \
-  -subj "/CN=net1-a2a-relay" -keyout /etc/a2a-relay/key.pem -out /etc/a2a-relay/cert.pem
+  -subj "/CN=$(hostname)-a2a-relay" -keyout /etc/a2a-relay/key.pem -out /etc/a2a-relay/cert.pem
 sudo chown root:a2a-relay /etc/a2a-relay/*.pem && sudo chmod 640 /etc/a2a-relay/*.pem
 
 # 4. Install the unit below, then
 sudo systemctl daemon-reload
 sudo systemctl enable --now a2a-relay
-curl -sk https://localhost:7429/relay/v1/health     # http:// if no TLS
+curl -sk https://localhost:7429/relay/v1/health
 journalctl -u a2a-relay -f
 
-# 5. Open the port to the VPN range only (example: firewalld)
+# 5. Open the port only to the networks your agents are on (example: firewalld)
 sudo firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=10.0.0.0/8 port port=7429 protocol=tcp accept'
 sudo firewall-cmd --reload
+```
+
+To share a certificate fingerprint with your users ahead of time (so they can
+set **Relay certificate SHA-256** instead of trusting first use):
+
+```bash
+openssl x509 -in /etc/a2a-relay/cert.pem -outform DER | sha256sum
 ```
 
 `/etc/systemd/system/a2a-relay.service`:
@@ -226,11 +258,24 @@ Log retention: logs go to journald. To keep metadata short-lived, cap it, e.g.
 in `/etc/systemd/journald.conf`: `MaxRetentionSec=7day`, or run the unit with
 `LogNamespace=a2a-relay` and a per-namespace retention.
 
-Upgrade: copy the new `src/`, `npm run build`, `sudo systemctl restart a2a-relay`
-(queued mail is lost on restart - see limitations).
+Upgrade: `cd /opt/a2a-relay && sudo git pull && sudo systemctl restart a2a-relay`.
+A restart drops queued mail and forgets rooms; agents retry and re-join on their
+own (see limitations).
 
 ## Development
 
-Tests live in the repo root: `npx vitest run tests/relay` (in-process, ephemeral
-ports). Typecheck: `cd relay && npx tsc --noEmit -p tsconfig.json` (uses the
-root `node_modules` when run inside the repo).
+The source and tests live in the
+[Guy Code repository](https://github.com/jasonar81/guy-code/tree/main/relay);
+changes go there, and each Guy Code release publishes the built relay here.
+
+```bash
+git clone https://github.com/jasonar81/guy-code.git && cd guy-code
+npm ci
+npx vitest run tests/relay                       # in-process, ephemeral ports
+npx tsc --noEmit -p relay/tsconfig.json          # typecheck
+npx tsc -p relay/tsconfig.json                   # build -> relay/dist
+```
+
+## License
+
+[MIT](LICENSE)

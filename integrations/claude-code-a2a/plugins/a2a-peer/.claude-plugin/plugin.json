@@ -1,7 +1,7 @@
 {
   "name": "a2a-peer",
   "displayName": "A2A peer",
-  "version": "1.22.2",
+  "version": "1.22.3",
   "description": "Coordinate with colleagues' agents (Guy Code / Claude Code) over A2A, peer to peer.",
   "author": {
     "name": "Jason Arnold"
@@ -45,14 +45,14 @@
     "relay_enabled": {
       "type": "boolean",
       "title": "Use an A2A relay",
-      "description": "Rooms, and peers you cannot reach directly (e.g. two laptops on a VPN), go through the relay. Messages are end-to-end encrypted; the relay sees only who talks to whom. Turn off only for direct pairing on one network.",
+      "description": "Uses the relay at Relay URL when one is set. Turn off to stop using a configured relay without forgetting its address.",
       "default": true
     },
     "relay_url": {
       "type": "string",
       "title": "Relay URL",
-      "description": "The A2A relay everyone on your team uses. Rooms need it. Empty = no relay.",
-      "default": "https://10.30.139.32:7429"
+      "description": "Your team's A2A relay, e.g. https://relay.example.com:7429. Rooms need one; pairing with peers on the same network does not. Run your own: github.com/jasonar81/a2a-relay. Empty = no relay.",
+      "default": ""
     },
     "relay_cert_sha256": {
       "type": "string",

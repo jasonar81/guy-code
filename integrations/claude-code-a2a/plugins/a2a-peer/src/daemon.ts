@@ -138,16 +138,21 @@ export interface DaemonConfig {
 const truthy = (v: unknown) => v === true || v === 'true' || v === '1' || v === 1;
 
 /**
- * The relay everyone on the team uses, and the plugin.json userConfig
- * defaults for it. These MUST live in code as well as in plugin.json:
- * Claude Code does not export a userConfig default to the process until the
- * user has saved the option, so a fresh `claude plugin install` from a shell
- * (no configure dialog) reached the daemon with no relay settings at all -
- * measured: "Relay: off" - and rooms, which only work through the relay,
- * silently did nothing. An explicit "false" or "" from config.json or the
- * user's saved option still turns the relay off.
+ * There is no default relay: anyone can install this plugin, and each team
+ * runs its own relay (github.com/jasonar81/a2a-relay). Shipping one team's
+ * address would point everyone else at a server they cannot reach.
+ *
+ * So setting a relay URL is what turns the relay on. relay_enabled defaults
+ * to on and exists only to switch a configured relay off without losing its
+ * address. Its default must live in code as well as plugin.json, because
+ * Claude Code does not pass a userConfig default to the process until the
+ * user has saved the option - measured on a fresh `claude plugin install`:
+ * the daemon saw nothing and reported "Relay: off".
+ *
+ * With no URL, rooms fail with a message naming relay_url, rather than
+ * silently doing nothing.
  */
-export const DEFAULT_RELAY_URL = 'https://10.30.139.32:7429';
+export const DEFAULT_RELAY_URL = '';
 const DEFAULT_RELAY_ENABLED = true;
 
 export function readConfig(dir: string, envIn: NodeJS.ProcessEnv = process.env): DaemonConfig {

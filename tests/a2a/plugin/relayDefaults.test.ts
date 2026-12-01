@@ -1,15 +1,16 @@
 /**
- * A fresh install must reach the relay without the user configuring anything.
+ * Setting a relay URL is what turns the relay on.
  *
- * MEASURED (2026-12-01): the plugin was installed from its public GitHub
- * marketplace with `claude plugin install`, which has no configure dialog.
- * Running its status then printed "Relay: off". Claude Code does not export a
- * userConfig default to the process until the user saves the option, so the
- * relay defaults declared in plugin.json never reached the daemon. Rooms only
- * work through the relay, so a new user's rooms silently did nothing.
+ * There is no default relay address: the plugin is public and each team runs
+ * its own relay, so shipping one team's host would point everyone else at a
+ * server they cannot reach. relay_enabled defaults to on and exists only to
+ * switch a configured relay off without losing its address.
  *
- * The defaults now live in readConfig as well. These tests replay the three
- * ways the option can arrive.
+ * That default has to live in readConfig as well as plugin.json. MEASURED
+ * (2026-12-01): installing from the public marketplace with `claude plugin
+ * install` - no configure dialog - left the daemon with no relay settings at
+ * all, and its status read "Relay: off". Claude Code does not pass a
+ * userConfig default to the process until the user saves the option.
  */
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,11 +28,23 @@ const withDir = (fn: (dir: string) => void) => {
 };
 
 describe('relay settings on a fresh install', () => {
-  it('the captured case: options never set at all -> relay ON with the team relay', () => {
+  it('ships no relay address - each team runs its own', () => {
+    expect(DEFAULT_RELAY_URL).toBe('');
+  });
+
+  it('options never set at all: no relay, but enabled is on so a URL alone switches it on', () => {
     withDir((dir) => {
       const cfg = readConfig(dir, {});
+      expect(cfg.relayUrl).toBe('');
       expect(cfg.relayEnabled).toBe(true);
-      expect(cfg.relayUrl).toBe(DEFAULT_RELAY_URL);
+    });
+  });
+
+  it('the captured case: only the URL is set, as a shell install with --config relay_url does -> relay ON', () => {
+    withDir((dir) => {
+      const cfg = readConfig(dir, { CLAUDE_PLUGIN_OPTION_RELAY_URL: 'https://relay.example.com:7429' });
+      expect(cfg.relayEnabled).toBe(true);
+      expect(cfg.relayUrl).toBe('https://relay.example.com:7429');
     });
   });
 
@@ -39,10 +52,9 @@ describe('relay settings on a fresh install', () => {
     withDir((dir) => {
       const cfg = readConfig(dir, {
         CLAUDE_PLUGIN_OPTION_RELAY_ENABLED: '${user_config.relay_enabled}',
-        CLAUDE_PLUGIN_OPTION_RELAY_URL: '${user_config.relay_url}',
+        CLAUDE_PLUGIN_OPTION_RELAY_URL: 'https://relay.example.com:7429',
       });
       expect(cfg.relayEnabled).toBe(true);
-      expect(cfg.relayUrl).toBe(DEFAULT_RELAY_URL);
     });
   });
 

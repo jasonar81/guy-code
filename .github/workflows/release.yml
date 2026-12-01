@@ -263,3 +263,68 @@ jobs:
             commit -q -m "a2a-peer ${VERSION} (from guy-code ${GITHUB_REF_NAME})"
           git push -q origin HEAD:main
           echo "Published a2a-peer ${VERSION}."
+
+  # Publish the relay to its own public repo, jasonar81/a2a-relay, as plain
+  # built JavaScript, so a team can run their own with `node dist/main.js` and
+  # no build step. Same shape as publish-plugin.
+  #
+  # Needs the repo secret A2A_RELAY_DEPLOY_KEY: the private half of a deploy
+  # key with WRITE access on jasonar81/a2a-relay only. Without it the job
+  # skips with a notice rather than failing the release.
+  publish-relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        # The relay has no runtime dependencies; this is for tsc and the tests.
+        run: npm ci
+
+      - name: Test the relay
+        run: npx vitest run tests/relay
+
+      - name: Build the relay
+        run: npx tsc -p relay/tsconfig.json
+
+      - name: Publish to jasonar81/a2a-relay
+        env:
+          DEPLOY_KEY: ${{ secrets.A2A_RELAY_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_KEY}" ]; then
+            echo "::notice::A2A_RELAY_DEPLOY_KEY is not set; skipping the relay publish."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "${DEPLOY_KEY}" > ~/.ssh/relay_key
+          chmod 600 ~/.ssh/relay_key
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/relay_key -o IdentitiesOnly=yes"
+
+          git clone --depth 1 git@github.com:jasonar81/a2a-relay.git /tmp/relay-repo
+          cd /tmp/relay-repo
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+
+          SRC="${GITHUB_WORKSPACE}/relay"
+          # Ship the runnable relay plus what a reader needs. src/ stays in
+          # guy-code with the tests; the README says so.
+          cp -r "${SRC}/dist" dist
+          cp "${SRC}/README.md" "${SRC}/LICENSE" "${SRC}/package.json" .
+
+          VERSION="$(node -p "require('./package.json').version")"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Relay is already up to date; nothing to do."
+            exit 0
+          fi
+          git -c user.name="Guy Code release" -c user.email="noreply@github.com" \
+            commit -q -m "a2a-relay ${VERSION} (from guy-code ${GITHUB_REF_NAME})"
+          git push -q origin HEAD:main
+          echo "Published a2a-relay ${VERSION}."

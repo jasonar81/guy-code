@@ -1,23 +1,30 @@
-# a2a-peer: Claude Code plugin for A2A coordination
+# a2a-peer: Claude Code plugin for A2A coordination (source)
+
+> **To install the plugin, see [jasonar81/a2a-peer-plugin](https://github.com/jasonar81/a2a-peer-plugin)** -
+> its README is [`PLUGIN-README.md`](PLUGIN-README.md) in this folder. This file is for working on
+> the plugin itself.
 
 Lets a Claude Code user pair with colleagues' agents (Guy Code or Claude Code) and run the
-docs/a2a/DESIGN.md flows ("tell Dylan's agent...", "have Dylan's agent tell us when...").
-It speaks exactly the same protocol as Guy Code: the daemon is built on Guy Code's own
-`electron/a2a` modules (see `plugins/a2a-peer/src/shared/protocol.ts`).
+[`docs/a2a/DESIGN.md`](../../docs/a2a/DESIGN.md) flows ("tell Dylan's agent...", "have Dylan's agent
+tell us when..."). It speaks exactly the same protocol as Guy Code: the daemon is built on Guy
+Code's own `electron/a2a` modules (see `plugins/a2a-peer/src/shared/protocol.ts`), which is why its
+source lives here rather than in its own repository.
 
 ## Build (from the guy-code repo root)
 ```
-npm install
+npm ci
 node integrations/claude-code-a2a/plugins/a2a-peer/build.mjs
 ```
-This writes `plugins/a2a-peer/dist/` (daemon.js, mcp.js, hook.js, cli.js, sql-wasm.wasm). The
-installed plugin needs only `node` >= 20 on PATH, with no `npm install`. `dist/` is gitignored, so
-build it before you publish or commit it to the marketplace branch.
+This writes `plugins/a2a-peer/dist/` (daemon.js, mcp.js, hook.js, cli.js, sql-wasm.wasm) and stamps
+the Guy Code version from `package.json` into `plugin.json` and the bundles. The installed plugin
+needs only `node` >= 20 on PATH, with no `npm install`. `dist/` is gitignored here; the
+`publish-plugin` job in `.github/workflows/release.yml` builds it on every release and pushes it to
+[jasonar81/a2a-peer-plugin](https://github.com/jasonar81/a2a-peer-plugin).
 
-## Install
-1. `claude plugin validate ./integrations/claude-code-a2a/plugins/a2a-peer`
-2. `/plugin marketplace add <path or git url of integrations/claude-code-a2a>`, then
-   `/plugin install a2a-peer@ocient-agents`. Set "Your name as shown to peers" when prompted.
+## Try a local build
+1. `claude plugin validate ./integrations/claude-code-a2a`
+2. `/plugin marketplace add ./integrations/claude-code-a2a` (a directory marketplace), then
+   `/plugin install a2a-peer@ocient-agents`.
 3. **Push mode (channels):** `claude --dangerously-load-development-channels plugin:a2a-peer@ocient-agents`.
    Once an org Owner sets `channelsEnabled: true` and allowlists `{plugin:"a2a-peer", marketplace:"ocient-agents"}`,
    use `claude --channels plugin:a2a-peer@ocient-agents` instead.
@@ -35,7 +42,7 @@ build it before you publish or commit it to the marketplace branch.
 reach you and watches keep running; stop it with the pid in `daemon.json`.
 
 ## Firewall
-The daemon listens on port **7428** on your VPN address. Guy Code's own endpoint uses **7427**, so
+The daemon listens on port **7428** (on your VPN or LAN address). Guy Code's own endpoint uses **7427**, so
 the two can run on the same machine without clashing; if you change one, keep them different. The
 first start shows the "Windows Defender Firewall has blocked some features of Node.js" prompt.
 Declining is safe:
