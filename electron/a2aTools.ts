@@ -312,6 +312,22 @@ const WAIT_FOR_A2A: ToolDef = {
     } catch (e) {
       return `WaitForA2A: error setting up the wait (${(e as Error).message}). Check back with A2ATasks instead.`;
     }
+    // ⚠ Check AGAIN now the wait row exists. The check above ran BEFORE it
+    // did, so a message arriving in that window woke nothing - the lookup
+    // had no row to find - and was not seen here either, and the session
+    // then slept to its deadline with the answer already in the database.
+    // Measured live: the peer replied 4.85 s after our post and its message
+    // was delivered 212 ms BEFORE the row was written. That gap is the whole
+    // bug, and it is why this looked intermittent: it only bites when the
+    // peer is faster than the rest of our own turn.
+    //
+    // Clearing the row is left to the resume path: returning here ends this
+    // tool call, the turn continues, and the next thing that touches the
+    // session (the resume, or the timer) clears it. Leaving it set briefly
+    // is harmless - a push would simply resume a session that is already
+    // running, which queues an interrupt rather than starting a turn.
+    const landed = n.alreadySatisfied(state);
+    if (landed) return landed.replace('Continuing.', 'Already done; continuing.');
     const what = state.rooms
       ? state.rooms.roomIds.length
         ? `a new message in ${state.rooms.roomIds.length} room${state.rooms.roomIds.length > 1 ? 's' : ''}`
