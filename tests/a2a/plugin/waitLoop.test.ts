@@ -34,6 +34,28 @@ describe('a2a_wait_any blocks for as long as the transport allows', () => {
   });
 });
 
+describe('the schema the model reads matches what the code does', () => {
+  const tools = read('src', 'tools.ts');
+
+  // Found by the peer session, not by me: I changed the runtime default to
+  // 600 and left two schema strings saying "default 300". The model reads
+  // the schema, so it was passing 300 explicitly and undoing the fix. A
+  // description that contradicts the code is worse than no description.
+  it('no longer advertises a 300 s default', () => {
+    expect(tools).not.toMatch(/default 300/);
+  });
+
+  it('tells the model to omit the timeout rather than pick one', () => {
+    expect(tools).toMatch(/the default is the maximum, 600/);
+  });
+
+  it('a2a_wait also defaults to the maximum, not 120 s', () => {
+    const ops = read('src', 'ops.ts');
+    expect(ops).not.toMatch(/Number\(a\?\.timeout_s\) \|\| 120/);
+    expect(ops).toMatch(/Number\(a\?\.timeout_s\) \|\| MAX_WAIT_S/);
+  });
+});
+
 describe('the empty-return text tells the truth', () => {
   const ops = read('src', 'roomOps.ts');
 

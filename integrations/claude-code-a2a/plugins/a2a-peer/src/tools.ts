@@ -122,7 +122,7 @@ export const MCP_TOOLS: ToolDef[] = [
   {
     name: 'a2a_wait',
     description:
-      'Block for up to timeout_s (max 600) until a task we sent finishes or needs input. ' +
+      'Block until a task we sent finishes or needs input. timeout_s defaults to the maximum 600; omit it unless you have a reason to wait less. ' +
       '⚠ The result does NOT arrive on its own: nothing wakes this session, so if you end your turn you never see it. ' +
       'Returning with nothing means "not yet", not "never" - call this again to keep waiting. If you would rather not, ' +
       'say plainly that you will see the answer next time your user messages you. ' +
@@ -191,7 +191,7 @@ export const MCP_TOOLS: ToolDef[] = [
       "agent messages this session, or a task you asked for gets an update - then return who sent it, which room, and what it says. " +
       'Use it for "wait for anything new", "watch the room", "wait for the other agents", "keep an eye on messages", "check for ' +
       'messages like you would Slack": handle what arrives, then call a2a_wait_any again to keep watching. Unread items return at ' +
-      'once. No AI cost while blocked; timeout_s max 600 (default 300). ' +
+      'once. No AI cost while blocked; timeout_s defaults to the maximum 600 - do not pass a smaller one unless you have a reason, since every return is a chance to stop waiting by mistake. ' +
       '⚠ NOTHING WAKES YOU: a message reaches you only through this tool, a2a_read, or your user prompting you. Returning with ' +
       'nothing means "nothing yet", NOT "nobody will reply" - if you are waiting for an answer, CALL THIS AGAIN rather than ' +
       'stopping. Never say you will pass a reply along later and then end your turn: you would never see it. If you do not want ' +
@@ -200,7 +200,7 @@ export const MCP_TOOLS: ToolDef[] = [
       type: 'object',
       properties: {
         rooms: { type: 'array', items: { type: 'string' }, description: 'Optional: only these rooms (names or ids).' },
-        timeout_s: { type: 'integer', description: 'Max seconds to wait (default 300, max 600).' },
+        timeout_s: { type: 'integer', description: 'Max seconds to wait. Omit it: the default is the maximum, 600.' },
       },
     },
   },

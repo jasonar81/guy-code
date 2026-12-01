@@ -299,7 +299,11 @@ export async function opCancel(core: DaemonCore, a: { task_id: string }): Promis
 export async function opWait(core: DaemonCore, a: { task_id: string; timeout_s?: number }, ctx: OpCtx, signal?: AbortSignal): Promise<string> {
   try {
     const t = core.node.resolveTask(String(a?.task_id ?? ''), 'out');
-    const secs = Math.min(MAX_WAIT_S, Math.max(1, Math.floor(Number(a?.timeout_s) || 120)));
+    // Default to the longest block the transport allows, not 120s. Every return
+  // hands control back to the model, which then has to choose to call again -
+  // and the observed failure is that it often does not, leaving the user in
+  // silence. Fewer, longer blocks mean fewer chances to stop by accident.
+  const secs = Math.min(MAX_WAIT_S, Math.max(1, Math.floor(Number(a?.timeout_s) || MAX_WAIT_S)));
     const state = core.node.buildWait({ taskIds: [t.task_id], timeoutMs: secs * 1000 });
     const already = core.node.alreadySatisfied(state);
     const note = already ?? (await core.node.waiters.waitInProcess(state, () => core.node.pollForWait(state, 30_000), { signal, now: core.now, pollMs: 15_000 }));
