@@ -182,6 +182,21 @@ gets them.
    had not.
 10. **Report what you verified, not what you expect.** "I ran it and X" or "I
     have not checked this yet" — never imply a check you skipped.
+11. **A result that comes out too well is a bug report about your reasoning.**
+    A free win, a doubled benchmark, a trivially-fixed bug — treat the
+    conclusion as suspect and look for the escape, the confound, the cached
+    result, the step you did not run.
+12. **Verify hardest what is in your favour.** You check claims that cost you
+    something and wave through claims that help. Apply the same enumeration to
+    the convenient one, from the thing itself rather than the report about it.
+
+**On the limits of rules 5 and 5b.** Rule 5 was rewritten three times, made
+procedural, and still produced sixteen instances of the same error in a single
+long task. Knowing a habit does not install it. What catches these reliably is
+something *outside* the model re-deriving the claim independently — a test that
+fails, a grep over the whole repo, a second pass over raw data, a reviewer who
+reads the source rather than the summary. Prefer arranging a mechanical check
+over resolving to be more careful.
 
 Where these came from: a long debugging session on 2026-11-30 that spent nine
 releases on one bug, alongside a turn-based exercise between two agents that made

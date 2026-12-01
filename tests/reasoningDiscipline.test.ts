@@ -29,6 +29,8 @@ describe('system prompt: reasoning discipline', () => {
     ['both halves', /CHECK BOTH HALVES OF ANY CLAIM/],
     ['wrong layer', /WHEN A DIAGNOSIS KEEPS BEING WRONG, THE LAYER IS WRONG/],
     ['report verified', /REPORT WHAT YOU VERIFIED, NOT WHAT YOU EXPECT/],
+    ['too-good result', /A RESULT THAT COMES OUT TOO WELL IS A BUG REPORT ABOUT YOUR REASONING/],
+    ['favourable claims', /VERIFY HARDEST WHAT IS IN YOUR FAVOUR/],
     ['one success', /ONE SUCCESS IS NOT A FIX/],
     ['failing test', /A TEST THAT HAS NOT FAILED PROVES NOTHING/],
     ['test the capture', /THE TEST MUST BE THE CAPTURED FAILURE, NOT YOUR THEORY OF IT/],
@@ -52,6 +54,14 @@ describe('system prompt: reasoning discipline', () => {
     for (const word of ['chess', 'square', 'attacker', 'defender', 'rook', 'knight', 'bishop', 'pawn', 'checkmate']) {
       expect(section.toLowerCase()).not.toContain(word);
     }
+  });
+
+  it('admits where rule 5 has measurably failed, so nobody re-sharpens it a fourth time', () => {
+    // It was rewritten three times and still produced sixteen instances of
+    // the same error in one task. A rule that overstates its own power is
+    // worse than one that names its limit and points at the mechanism.
+    expect(SRC).toMatch(/Knowing it does not install it/);
+    expect(SRC).toMatch(/SOMETHING OUTSIDE YOU re-deriving the claim independently/);
   });
 
   it('rule 5 is a procedure, not just a principle', () => {
