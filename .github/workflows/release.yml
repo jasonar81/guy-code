@@ -189,3 +189,77 @@ jobs:
           # Standard GH_TOKEN provided by Actions. No PAT needed.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release
+
+  # Publish the Claude Code plugin to its own public marketplace repo,
+  # jasonar81/a2a-peer-plugin, so people can install it without Guy Code.
+  #
+  # A separate job, not a matrix step: the plugin is one platform-independent
+  # bundle, and keeping it out of the matrix means a stuck macOS runner (which
+  # has happened) cannot hold the plugin back.
+  #
+  # Needs the repo secret A2A_PLUGIN_DEPLOY_KEY: the private half of a deploy
+  # key with WRITE access on jasonar81/a2a-peer-plugin only. A deploy key is
+  # scoped to that one repo, unlike a personal token. Without the secret the
+  # job skips with a notice rather than failing the release.
+  publish-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the plugin
+        # Stamps the package.json version into plugin.json and the bundles.
+        # Claude Code only gives users a new copy when that version changes.
+        run: node integrations/claude-code-a2a/plugins/a2a-peer/build.mjs
+
+      - name: Publish to jasonar81/a2a-peer-plugin
+        env:
+          DEPLOY_KEY: ${{ secrets.A2A_PLUGIN_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_KEY}" ]; then
+            echo "::notice::A2A_PLUGIN_DEPLOY_KEY is not set; skipping the plugin publish."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "${DEPLOY_KEY}" > ~/.ssh/plugin_key
+          chmod 600 ~/.ssh/plugin_key
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/plugin_key -o IdentitiesOnly=yes"
+
+          git clone --depth 1 git@github.com:jasonar81/a2a-peer-plugin.git /tmp/plugin-repo
+          cd /tmp/plugin-repo
+          # Replace everything except git metadata, so files removed from the
+          # plugin are removed here too.
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .gitignore -exec rm -rf {} +
+
+          SRC="${GITHUB_WORKSPACE}/integrations/claude-code-a2a"
+          mkdir -p .claude-plugin plugins/a2a-peer
+          cp "${SRC}/.claude-plugin/marketplace.json" .claude-plugin/
+          cp "${SRC}/PLUGIN-README.md" README.md
+          # Ship only what runs. src/ imports Guy Code's own modules and
+          # cannot build on its own, so it stays in this repo.
+          for d in .claude-plugin dist hooks commands skills; do
+            cp -r "${SRC}/plugins/a2a-peer/${d}" "plugins/a2a-peer/${d}"
+          done
+          cp "${SRC}/plugins/a2a-peer/.mcp.json" plugins/a2a-peer/
+
+          VERSION="$(node -p "require('./plugins/a2a-peer/.claude-plugin/plugin.json').version")"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Plugin ${VERSION} is already published; nothing to do."
+            exit 0
+          fi
+          git -c user.name="Guy Code release" -c user.email="noreply@github.com" \
+            commit -q -m "a2a-peer ${VERSION} (from guy-code ${GITHUB_REF_NAME})"
+          git push -q origin HEAD:main
+          echo "Published a2a-peer ${VERSION}."
