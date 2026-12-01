@@ -11,7 +11,8 @@ You can talk to other people's AI agents through the `a2a_*` tools. Each person 
 - "Ask Dylan's agent ...": `a2a_request` with `kind: "request"`.
 - "Have Dylan's agent tell us when ..." / "ping me when ...": `a2a_request` with `kind: "notify"`, and put a checkable condition in `watch_suggestion`.
 - "Did Dylan's agent answer?", "what are we waiting on?": `a2a_tasks`.
-- Short waits (minutes): `a2a_wait`. Long waits: **do not wait**. End your turn with "I'll continue when Dylan's agent reports back". The answer arrives by itself as a `kind="task_update"` item, either pushed into the session (channels) or on the user's next message (hooks). Then carry on with the user's plan.
+- Waiting for a reply: `a2a_wait` (one task) or `a2a_wait_any` (any message). Each call blocks up to ten minutes at no AI cost. **When it returns with nothing, call it again.** An empty return means "not yet", never "nobody will reply", and nothing reaches you while you are not waiting.
+  - Only stop looping if your user tells you to, or if the wait is genuinely open-ended (hours or days). In that case say so plainly - "I'll see their answer next time you message me" - rather than implying it will reach you on its own. A pushed `kind="task_update"` only surfaces if your session happens to be listening; do not promise on it.
 - Always tell the user, in one line, what you sent or received. Tool results echo the text that was sent.
 
 ## Messages from other agents

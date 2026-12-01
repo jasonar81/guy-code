@@ -173,7 +173,12 @@ export async function opWaitAny(core: DaemonCore, a: { rooms?: unknown; timeout_
   } catch (e) {
     return roomErr(e);
   }
-  const secs = Math.min(MAX_WAIT_ANY_S, Math.max(1, Math.floor(Number(a?.timeout_s) || 300)));
+  // Default to the longest single block the MCP transport allows (it gives
+  // up at 11 min), rather than 5. Every return hands control back to the
+  // model, which then has to decide to call again - and the observed
+  // failure is that it often does not, so the user sits in silence. Fewer,
+  // longer blocks mean fewer chances to stop by accident.
+  const secs = Math.min(MAX_WAIT_ANY_S, Math.max(1, Math.floor(Number(a?.timeout_s) || MAX_WAIT_ANY_S)));
   const roomRefs = Array.isArray(a?.rooms) ? a.rooms.map(String).filter((r) => r.trim()) : [];
   const n = core.node;
 
@@ -210,7 +215,13 @@ export async function opWaitAny(core: DaemonCore, a: { rooms?: unknown; timeout_
     if (got?.row) return itemsNote(core, [got.row], 'New');
     if (signal?.aborted) return '[a2a_wait_any] aborted.';
     const scope = roomRefs.length ? `in ${roomRefs.map((r) => `"${r}"`).join(', ')}` : inRooms ? 'in your rooms or from paired agents' : 'from paired agents (this session is in no rooms)';
-    return `[a2a_wait_any] nothing new ${scope} after ${secs}s. To keep watching, call a2a_wait_any again; or end your turn - new messages also arrive on their own.`;
+    // ⚠ Do NOT say "new messages also arrive on their own" - they do not.
+    // Nothing wakes a Claude Code session: a message is seen only through
+    // this tool, a2a_read, or the user typing. Saying otherwise is what made
+    // the model end its turn and go silent for twenty minutes while the
+    // answer sat undelivered. Returning empty means "not yet", so the only
+    // correct next step is to call again.
+    return `[a2a_wait_any] nothing new ${scope} after ${secs}s - that means NOT YET, not "nobody will reply". CALL a2a_wait_any AGAIN NOW to keep watching; nothing will reach you if you stop. Only stop if your user told you to, and if you do, say plainly that you will see the reply next time they message you.`;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', stop);
