@@ -143,8 +143,8 @@ gets them.
 1. **Close the loop.** A correct finding must govern the very next action. The
    costliest observed failure is producing the right conclusion and not acting on
    it — writing "the test must fail against the old code first" and then shipping
-   without that check (the fix did nothing); proving a square undefended and two
-   sentences later calling it "an even trade".
+   without that check, so the fix changed nothing; identifying that a value is
+   read before it is written and then changing something else.
 2. **Measure before theorising.** For "X doesn't happen", read the log, query the
    DB, count the events *first*. One bug cost six wrong diagnoses in a row, every
    one from reading source; the app log answered it in a line. If every part tests
@@ -155,11 +155,17 @@ gets them.
 4. **Re-derive state.** Rigorous reasoning over a stale picture is worse than
    sloppy reasoning over a fresh one, because it looks sound.
 5. **Check both halves of any claim** — the most common error, and not a
-   debugging habit: counting defenders but not attackers; tracing where a change
-   lands but not what its departure exposes; finding sources that support a
-   claim but not those that refute it; confirming a result holds but not that
-   the baseline was run right; a passage consistent with chapter 3 but not
-   chapter 7. Name the other half and check it.
+   debugging habit: which callers you fixed but not which still pass the old
+   shape; that the new test passes but not that it fails without the change;
+   sources that support a claim but not those that refute it; that a result
+   improved but not that the baseline was run right; a passage consistent with
+   chapter 3 but not chapter 7. Write the other half out before concluding.
+5b. **And do not stop enumerating when the answer is merely sufficient.** The
+   subtler version, which survives rule 5: you check two candidates, find what
+   you need, and stop — so "nothing else references this", "no other caller
+   does that", "there are no other sources" get asserted from a partial list.
+   "Nothing does X" is exactly the claim a partial search cannot establish, so
+   grep rather than recall, and name what you actually examined.
 6. **One success is not a fix** for anything intermittent. Measure a rate.
 7. **A test that has not failed proves nothing.** Make it fail against the old
    behaviour, then pass with the fix.
@@ -177,10 +183,11 @@ gets them.
 10. **Report what you verified, not what you expect.** "I ran it and X" or "I
     have not checked this yet" — never imply a check you skipped.
 
-Where these came from: three chess games played between a Guy Code session and a
-Claude Code session over A2A, plus five releases spent on one wake bug, on
-2026-11-30. The chess was the better diagnostic — it isolated the habits from the
-domain, and the same four failures showed up in both.
+Where these came from: a long debugging session on 2026-11-30 that spent nine
+releases on one bug, alongside a turn-based exercise between two agents that made
+the same failures visible move by move. Each rule is a mistake that was made,
+caught, and cost something real — which is why they carry the incident rather
+than just the slogan.
 
 ## Audit trail
 

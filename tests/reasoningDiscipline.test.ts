@@ -36,6 +36,24 @@ describe('system prompt: reasoning discipline', () => {
     expect(SRC).toMatch(re);
   });
 
+  it('covers the sufficiency trap, not just the one-sided check', () => {
+    // Rule 5 was in the prompt and still got broken, because writing "both
+    // halves" does not stop you ending the list as soon as you can decide.
+    // "Nothing does X" from a partial search is the residual failure.
+    expect(SRC).toMatch(/DO NOT STOP ENUMERATING WHEN THE ANSWER IS MERELY SUFFICIENT/);
+    expect(SRC).toMatch(/a partial search can never establish it/);
+  });
+
+  it('carries no domain-specific jargon that would narrow where it applies', () => {
+    // The rules were learned partly through a game, and the first drafts said
+    // so - "counting defenders but not attackers". That framing invites the
+    // reader to file them under games rather than under code and writing.
+    const section = SRC.slice(SRC.indexOf('reasoning discipline'), SRC.indexOf('Workflow rules:'));
+    for (const word of ['chess', 'square', 'attacker', 'defender', 'rook', 'knight', 'bishop', 'pawn', 'checkmate']) {
+      expect(section.toLowerCase()).not.toContain(word);
+    }
+  });
+
   it('rule 5 is a procedure, not just a principle', () => {
     // It was in the prompt as a principle and still got violated twice in
     // three steps. What works is executing it on the page, so the wording
