@@ -153,7 +153,7 @@ export async function opRequest(
     const head = r.queued
       ? `${r.peer.peer_id}'s agent is offline; queued the ${kind} ${echo}, will retry for 24h (task ${short(r.taskId)}).`
       : `${kind} sent to ${r.peer.peer_id}: ${echo} (task_id ${r.taskId}, ${stateWord(r.state)}${r.contextId ? `, context ${r.contextId}` : ''}).`;
-    return `${head} ${modeLine(core, ctx)} For a long wait, end your turn and tell the user you will continue when ${r.peer.peer_id}'s agent reports back; use a2a_wait only for answers expected within ${MAX_WAIT_S / 60} minutes.`;
+    return `${head} ${modeLine(core, ctx)} To wait for the answer, call a2a_wait with this task_id and keep calling it when it returns empty - that means not yet, and nothing reaches you while you are not waiting.`;
   } catch (e) {
     return errText(e, String(a?.peer ?? ''));
   }
@@ -293,8 +293,9 @@ export async function opCancel(core: DaemonCore, a: { task_id: string }): Promis
 /**
  * a2a_wait (design 7.3): block inside the tool call, up to 10 minutes, with
  * Guy Code's in-process waiter (woken by the push path, with the GET
- * /tasks/{id} backstop). Longer waits are the wrong shape on Claude Code:
- * end the turn and let the task_update arrive.
+ * /tasks/{id} backstop). For longer waits, call it again when it returns
+ * empty: a task_update only surfaces if the session happens to be listening,
+ * so ending the turn is how a user is left watching silence.
  */
 export async function opWait(core: DaemonCore, a: { task_id: string; timeout_s?: number }, ctx: OpCtx, signal?: AbortSignal): Promise<string> {
   try {
@@ -308,7 +309,7 @@ export async function opWait(core: DaemonCore, a: { task_id: string; timeout_s?:
     const already = core.node.alreadySatisfied(state);
     const note = already ?? (await core.node.waiters.waitInProcess(state, () => core.node.pollForWait(state, 30_000), { signal, now: core.now, pollMs: 15_000 }));
     if (!/timed out|aborted/.test(note)) core.cc.ackByTask(t.task_id, 'tool');
-    if (/timed out/.test(note)) return `Still waiting on ${t.peer_id}'s task ${short(t.task_id)} after ${secs}s (now ${stateWord(core.node.store.getTask(t.task_id)?.state ?? t.state)}). End your turn and tell the user you will continue when it reports back; ${modeLine(core, ctx).toLowerCase()}`;
+    if (/timed out/.test(note)) return `Still waiting on ${t.peer_id}'s task ${short(t.task_id)} after ${secs}s (now ${stateWord(core.node.store.getTask(t.task_id)?.state ?? t.state)}). That means NOT YET: call a2a_wait again to keep waiting. Nothing reaches you while you are not waiting, so stop only if your user says so - and if you do, tell them plainly you will see the answer next time they message you.`;
     return note.replace(/^\[WaitForA2A\]/, '[a2a_wait]');
   } catch (e) {
     return errText(e);

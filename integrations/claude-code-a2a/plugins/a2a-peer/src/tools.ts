@@ -49,8 +49,9 @@ export const MCP_TOOLS: ToolDef[] = [
     description:
       "Ask a colleague's agent something (kind \"request\": \"ask Dylan's agent which branch...\") or to be told when something happens " +
       "(kind \"notify\": \"have Dylan's agent tell us when his test is done\"). Returns the task_id. For notify, put a checkable condition in " +
-      'watch_suggestion (it is only text for them). Do not wait in a loop: end your turn and say you will continue when they report back; ' +
-      'the answer arrives as a task_update. Use a2a_wait only for answers expected within minutes.',
+      'watch_suggestion (it is only text for them). To wait for the answer, call a2a_wait and keep calling it when it returns empty - ' +
+      'that means not yet. Stop only if the user says so, or if the answer is hours away; then say plainly that you will see it next ' +
+      'time they message you, rather than implying it will reach you on its own.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -158,8 +159,9 @@ export const MCP_TOOLS: ToolDef[] = [
     description:
       'Post a message to a room; everyone in it sees it. "tell the room ...", "let everyone know ...", "post in loader-fix that ...", ' +
       '"tell the other session ...", "ask the room whether ...", "reply in the room". kind "inform" (default): information. ' +
-      'kind "request": a question or ask; members answer with a2a_reply and you get a task_id (a2a_wait on it, or end your turn - ' +
-      'the answer arrives as a task_update). kind "notify": "tell us when X happens". Write a short self-contained note with ' +
+      'kind "request": a question or ask; members answer with a2a_reply and you get a task_id - a2a_wait on it, and call that again ' +
+      'whenever it returns empty, since nothing reaches you while you are not waiting. kind "notify": "tell us when X happens". ' +
+      'Write a short self-contained note with ' +
       'specifics. Never post invite or pairing codes. The result echoes what was posted: tell the user in one line.',
     inputSchema: {
       type: 'object',

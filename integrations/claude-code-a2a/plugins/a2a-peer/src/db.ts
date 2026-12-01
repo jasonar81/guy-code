@@ -7,7 +7,8 @@
  *     store is exactly Guy Code's store. The session-specific column
  *     (`sessions.wait_a2a`) is skipped because there is no `sessions` table:
  *     Claude Code sessions do not sleep in a tool, they end their turn and
- *     the answer arrives as a channel event or hook context (design 7.3);
+ *     the answer is seen by waiting again; a channel event or hook context
+ *     (design 7.3) only surfaces if the session happens to be listening;
  *   - `cc_sessions`: Claude Code sessions registered by the SessionStart hook
  *     (design 7.2), the routing targets;
  *   - `inbox`: every item handed to a session, with `delivered_ts` (written to

@@ -118,7 +118,7 @@ export async function opPost(core: DaemonCore, a: { room?: string; text?: string
     if (r.line) return `Posted ${echo} to "${r.room.display_name}": ${r.line}.${kind !== 'inform' ? ` task_id ${r.taskId}; a2a_wait on it for the answer.` : ''}`;
     const reach = `${r.delivered} member${r.delivered === 1 ? '' : 's'} online got it${r.queued ? `, ${r.queued} offline will get it when they connect` : ''}${r.dropped.length ? `, ${r.dropped.length} could not be reached (${r.dropped.map((d) => d.reason).join(', ')})` : ''}`;
     const tail = r.taskId
-      ? ` task_id ${r.taskId}: members answer with a2a_reply. For a short wait use a2a_wait with this task_id; for a long one end your turn - the answer arrives as a task_update.`
+      ? ` task_id ${r.taskId}: members answer with a2a_reply. To wait for them, call a2a_wait with this task_id and call it again whenever it returns empty - that means not yet.`
       : '';
     return `Posted ${kind === 'inform' ? '' : `${kind} `}${echo} to "${r.room.display_name}" (${reach}).${tail}`;
   } catch (e) {

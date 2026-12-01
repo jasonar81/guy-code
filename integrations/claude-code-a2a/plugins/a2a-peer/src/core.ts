@@ -15,7 +15,8 @@
  *     calls a2a_reply / a2a_watch after the user agrees (design 7.2);
  *   - updates on tasks WE asked for become `task_update` inbox items, which
  *     is how "tell us when" resumes a Claude Code conversation (design 7.3:
- *     end the turn, the answer arrives as a channel event or hook context);
+ *     keep calling a2a_wait - an empty return means not yet, and a channel
+ *     event or hook only surfaces if the session happens to be listening);
  *   - live MCP connections subscribe to their session's items over SSE.
  *
  * Nothing here ever runs a command because of an inbound message. The only
