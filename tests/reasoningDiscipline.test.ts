@@ -36,6 +36,15 @@ describe('system prompt: reasoning discipline', () => {
     expect(SRC).toMatch(re);
   });
 
+  it('rule 5 is a procedure, not just a principle', () => {
+    // It was in the prompt as a principle and still got violated twice in
+    // three steps. What works is executing it on the page, so the wording
+    // must demand that the other half be written out before committing.
+    expect(SRC).toMatch(/Knowing this rule is NOT enough/);
+    expect(SRC).toMatch(/WRITE the other half out, in the message, before you commit/);
+    expect(SRC).toMatch(/never "A is fine" without naming what you compared it against/);
+  });
+
   it('keeps the concrete evidence, not just the slogans', () => {
     // A rule with no example behind it gets rationalised away. These are the
     // specific incidents that produced the rules.
