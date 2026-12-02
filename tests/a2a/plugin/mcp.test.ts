@@ -151,7 +151,7 @@ describe('plugin layout and manifests (validated against the plugins reference)'
   it('marketplace.json lists a2a-peer with a relative source that exists', () => {
     const m = json('.claude-plugin/marketplace.json');
     expect(Object.keys(m).sort()).toEqual(['description', 'name', 'owner', 'plugins']);
-    expect(m.name).toBe('ocient-agents');
+    expect(m.name).toBe('a2a-peer-plugin');
     expect(m.owner.name).toBeTruthy();
     const p = m.plugins.find((x: { name: string }) => x.name === 'a2a-peer');
     expect(p.source).toBe('./plugins/a2a-peer');

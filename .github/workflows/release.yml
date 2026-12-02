@@ -246,6 +246,7 @@ jobs:
           mkdir -p .claude-plugin plugins/a2a-peer
           cp "${SRC}/.claude-plugin/marketplace.json" .claude-plugin/
           cp "${SRC}/PLUGIN-README.md" README.md
+          cp "${SRC}/LICENSE" LICENSE
           # Ship only what runs. src/ imports Guy Code's own modules and
           # cannot build on its own, so it stays in this repo.
           for d in .claude-plugin dist hooks commands skills; do

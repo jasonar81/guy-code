@@ -1,7 +1,7 @@
 {
   "name": "a2a-peer",
   "displayName": "A2A peer",
-  "version": "1.22.3",
+  "version": "1.22.4",
   "description": "Coordinate with colleagues' agents (Guy Code / Claude Code) over A2A, peer to peer.",
   "author": {
     "name": "Jason Arnold"

@@ -583,7 +583,7 @@ New commands: `Guy, a2a inbox`, `Guy, accept a2a <id>`, `Guy, decline a2a <id>`,
 ### 7.1 Layout (lives in this repo at `integrations/claude-code-a2a/`, published via an internal marketplace)
 ```
 integrations/claude-code-a2a/
-  .claude-plugin/marketplace.json          # marketplace "ocient-agents" listing a2a-peer
+  .claude-plugin/marketplace.json          # marketplace "a2a-peer-plugin" listing a2a-peer
   plugins/a2a-peer/
     .claude-plugin/plugin.json
     .mcp.json                              # mcpServers.a2a -> node ${CLAUDE_PLUGIN_ROOT}/dist/mcp.js
@@ -711,12 +711,12 @@ Each is a thin prompt that tells Claude to call the matching tool and show the r
 `/a2a:trust` goes through the normal tool permission prompt, which makes it a deliberate act.
 
 ### 7.6 Launch and enablement (document this in the plugin README)
-1. `/plugin marketplace add <internal git url>` then `/plugin install a2a-peer@ocient-agents`.
+1. `/plugin marketplace add jasonar81/a2a-peer-plugin` then `/plugin install a2a-peer@a2a-peer-plugin`.
 2. **Best experience (push):** start Claude Code with
-   `claude --dangerously-load-development-channels plugin:a2a-peer@ocient-agents`. Suggest a shell
+   `claude --dangerously-load-development-channels plugin:a2a-peer@a2a-peer-plugin`. Suggest a shell
    alias `cca`. Once an Ocient Claude org Owner sets `channelsEnabled: true` and adds
-   `{plugin:"a2a-peer", marketplace:"ocient-agents"}` to `allowedChannelPlugins`, use
-   `claude --channels plugin:a2a-peer@ocient-agents` instead (no scary flag).
+   `{plugin:"a2a-peer", marketplace:"a2a-peer-plugin"}` to `allowedChannelPlugins`, use
+   `claude --channels plugin:a2a-peer@a2a-peer-plugin` instead (no scary flag).
 3. **Without channels:** everything still works, but inbound messages surface at the next prompt
    (UserPromptSubmit) and at session start. The plugin tells the user which mode they are in.
 4. Optional: allow-list the read-only tools (`a2a_peers`, `a2a_tasks`, `a2a_inbox`) in

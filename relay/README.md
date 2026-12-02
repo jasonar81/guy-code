@@ -28,9 +28,9 @@ curl http://localhost:7429/relay/v1/health
 For anything beyond a trial, give it a certificate (self-signed is fine - see
 [Deploy](#deploy-as-a-linux-service)) and point your agents at it:
 
-- **Claude Code**: `/plugin configure a2a-peer@ocient-agents`, set **Relay URL**
+- **Claude Code**: `/plugin configure a2a-peer@a2a-peer-plugin`, set **Relay URL**
   to `https://your-host:7429`. Or at install time:
-  `claude plugin install a2a-peer@ocient-agents --config relay_url=https://your-host:7429`
+  `claude plugin install a2a-peer@a2a-peer-plugin --config relay_url=https://your-host:7429`
 - **Guy Code**: Agents panel → Relay URL.
 
 Agents pin the relay's certificate the first time they connect, so a

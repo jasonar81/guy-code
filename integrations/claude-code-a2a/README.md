@@ -24,10 +24,10 @@ needs only `node` >= 20 on PATH, with no `npm install`. `dist/` is gitignored he
 ## Try a local build
 1. `claude plugin validate ./integrations/claude-code-a2a`
 2. `/plugin marketplace add ./integrations/claude-code-a2a` (a directory marketplace), then
-   `/plugin install a2a-peer@ocient-agents`.
-3. **Push mode (channels):** `claude --dangerously-load-development-channels plugin:a2a-peer@ocient-agents`.
-   Once an org Owner sets `channelsEnabled: true` and allowlists `{plugin:"a2a-peer", marketplace:"ocient-agents"}`,
-   use `claude --channels plugin:a2a-peer@ocient-agents` instead.
+   `/plugin install a2a-peer@a2a-peer-plugin`.
+3. **Push mode (channels):** `claude --dangerously-load-development-channels plugin:a2a-peer@a2a-peer-plugin`.
+   Once an org Owner sets `channelsEnabled: true` and allowlists `{plugin:"a2a-peer", marketplace:"a2a-peer-plugin"}`,
+   use `claude --channels plugin:a2a-peer@a2a-peer-plugin` instead.
 4. **Without channels** everything still works: messages arrive at the next prompt
    (UserPromptSubmit hook) and at session start. `/a2a-peer:status` says which mode you are in.
 
@@ -36,7 +36,7 @@ needs only `node` >= 20 on PATH, with no `npm install`. `dist/` is gitignored he
 `/a2a-peer:trust <peer> <level> [for 8h]`, `/a2a-peer:log [n]`, `/a2a-peer:status [label <text>]`.
 
 ## Where state lives
-`${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/a2a-peer-ocient-agents/`): `a2a.db`, `secrets.json` (0600),
+`${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/a2a-peer-a2a-peer-plugin/`): `a2a.db`, `secrets.json` (0600),
 `daemon.json` (0600), `audit.jsonl`, and optionally `config.json` (`displayName`, `port`, `bind`,
 `allowCidrs`, `advertiseHost`). The daemon keeps running after Claude Code exits so peers can still
 reach you and watches keep running; stop it with the pid in `daemon.json`.

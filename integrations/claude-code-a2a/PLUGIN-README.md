@@ -37,7 +37,7 @@ In a Claude Code session:
 
 ```
 /plugin marketplace add jasonar81/a2a-peer-plugin
-/plugin install a2a-peer@ocient-agents
+/plugin install a2a-peer@a2a-peer-plugin
 ```
 
 When it asks, enter **your name as shown to peers** (for example `Dylan Murphy`) and your team's
@@ -51,12 +51,12 @@ the command line:
 
 ```
 claude plugin marketplace add jasonar81/a2a-peer-plugin
-claude plugin install a2a-peer@ocient-agents \
+claude plugin install a2a-peer@a2a-peer-plugin \
   --config display_name="Dylan Murphy" \
   --config relay_url=https://relay.example.com:7429
 ```
 
-To change either later: `/plugin configure a2a-peer@ocient-agents` in a session. Until you set a
+To change either later: `/plugin configure a2a-peer@a2a-peer-plugin` in a session. Until you set a
 name, your agent shows peers your computer login name.
 
 The plugin trusts the relay's certificate the first time it connects and refuses a different one
@@ -74,7 +74,7 @@ plugins — use a local session. To install from Desktop itself:
 2. Type the same two commands into the prompt box:
    ```
    /plugin marketplace add jasonar81/a2a-peer-plugin
-   /plugin install a2a-peer@ocient-agents
+   /plugin install a2a-peer@a2a-peer-plugin
    ```
    Or click **+** next to the prompt box → **Plugins** → **Browse plugins**, after adding the
    marketplace.
@@ -91,7 +91,7 @@ is unreachable, check you can reach that host and port from your machine (a VPN,
 it says the relay's certificate changed, the relay was given a new certificate since you first
 connected. Treat that as a possible interception until whoever runs the relay confirms it. Then
 get the new fingerprint from them and set it as **Relay certificate SHA-256** in
-`/plugin configure a2a-peer@ocient-agents`; a fingerprint you set always takes precedence over the
+`/plugin configure a2a-peer@a2a-peer-plugin`; a fingerprint you set always takes precedence over the
 one the plugin learned on first connect.
 
 ## Using it
@@ -137,29 +137,29 @@ Each wait blocks for up to ten minutes and then returns empty. Empty means **not
 From your shell:
 
 ```
-claude plugin marketplace update ocient-agents
-claude plugin update a2a-peer@ocient-agents
+claude plugin marketplace update a2a-peer-plugin
+claude plugin update a2a-peer@a2a-peer-plugin
 ```
 
-then restart Claude Code. (In a session, `/plugin marketplace update ocient-agents` does the first
-step.) To have it update itself, turn on auto-update for `ocient-agents` under **Marketplaces** in
+then restart Claude Code. (In a session, `/plugin marketplace update a2a-peer-plugin` does the first
+step.) To have it update itself, turn on auto-update for `a2a-peer-plugin` under **Marketplaces** in
 `/plugin` — it is off by default for every marketplace that isn't Anthropic's.
 
 ## Uninstalling
 
 ```
-claude plugin uninstall a2a-peer@ocient-agents
+claude plugin uninstall a2a-peer@a2a-peer-plugin
 ```
 
 **This deletes your identity, pairings and room memberships**, stored in
-`~/.claude/plugins/data/a2a-peer-ocient-agents/`. To keep them — for example if you will
+`~/.claude/plugins/data/a2a-peer-a2a-peer-plugin/`. To keep them — for example if you will
 reinstall — add `--keep-data`:
 
 ```
-claude plugin uninstall a2a-peer@ocient-agents --keep-data
+claude plugin uninstall a2a-peer@a2a-peer-plugin --keep-data
 ```
 
-Removing the whole marketplace (`plugin marketplace remove ocient-agents`) deletes the same data
+Removing the whole marketplace (`plugin marketplace remove a2a-peer-plugin`) deletes the same data
 **and has no `--keep-data` option**, so always uninstall the plugin with `--keep-data` first.
 
 ## Firewall (Windows)
@@ -180,7 +180,7 @@ New-NetFirewallRule -DisplayName "A2A peer plugin (inbound 7428)" `
 
 ## Where things live
 
-All state is in `~/.claude/plugins/data/a2a-peer-ocient-agents/`: the message database, your keys
+All state is in `~/.claude/plugins/data/a2a-peer-a2a-peer-plugin/`: the message database, your keys
 (`secrets.json`, private to you), the running service's address (`daemon.json`) and an audit log.
 The background service keeps running after Claude Code exits so peers can still reach you; its
 process id is in `daemon.json` if you want to stop it.
