@@ -88,12 +88,20 @@ const TABLE: Record<string, ModelPricing> = {
   // (Verified against Anthropic's published pricing table.)
   'claude-opus-5-5': pricing(4, 20, { cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 }),
   'claude-opus-5-5-1m': pricing(4, 20, { cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 }),
+  // Claude Opus 5.6: identical to Opus 5.5 on every line of the published
+  // table, including the 0.05x cache-hit rate.
+  'claude-opus-5-6': pricing(4, 20, { cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 }),
+  'claude-opus-5-6-1m': pricing(4, 20, { cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 }),
   'claude-opus-5': pricing(5, 25),
   'claude-opus-5-1m': pricing(5, 25),
-  // Claude Sonnet 5.5 (2026-09-28): $2 input / $10 output, same headline as
-  // Sonnet 5, with standard cache multipliers (read $0.20, 5m $2.50, 1h $4).
-  'claude-sonnet-5-5': pricing(2, 10),
-  'claude-sonnet-5-5-1m': pricing(2, 10),
+  // Claude Sonnet 5.5 and 5.6: $2 input / $10 output, 5m write $2.50, 1h
+  // write $4, and cache hits $0.10/MTok. That hit rate is 0.05x input, NOT the
+  // standard 0.1x, so it must be explicit: Sonnet 5.5 was listed here with the
+  // derived $0.20 until the 5.6 launch, billing every cached token at double.
+  'claude-sonnet-5-5': pricing(2, 10, { cacheRead: 0.1 }),
+  'claude-sonnet-5-5-1m': pricing(2, 10, { cacheRead: 0.1 }),
+  'claude-sonnet-5-6': pricing(2, 10, { cacheRead: 0.1 }),
+  'claude-sonnet-5-6-1m': pricing(2, 10, { cacheRead: 0.1 }),
   // Claude Haiku 5.5 (2026-10-07): the first TIERED model in this table -
   // prompts up to 100K tokens are billed at $0.10/$0.50, and anything larger
   // at 5x that ($0.50/$2.50). We price the LARGE tier, because Guy Code's

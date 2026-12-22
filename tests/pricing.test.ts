@@ -276,10 +276,26 @@ describe('newer models are priced explicitly', () => {
     expect(getPricing('claude-fable-5-1').cacheReadUsdPerMillion).toBe(0.25 * M);
   });
 
-  it('Sonnet 5.5: $2 in / $10 out', () => {
-    const p = getPricing('claude-sonnet-5-5');
-    expect(p.inputUsdPerMillion).toBe(2 * M);
-    expect(p.outputUsdPerMillion).toBe(10 * M);
+  it('Sonnet 5.5 and 5.6: $2 in / $10 out, cache hits at 0.05x ($0.10), not the derived 0.1x', () => {
+    // Published table: "Cache hits and refreshes on Claude Opus 5.6, Claude
+    // Opus 5.5, Claude Sonnet 5.6, and Claude Sonnet 5.5 are priced at 0.05x
+    // the base input price." Sonnet 5.5 was listed here at the derived $0.20
+    // until the 5.6 launch, overbilling every cached token two to one.
+    for (const id of ['claude-sonnet-5-5', 'claude-sonnet-5-6']) {
+      const p = getPricing(id);
+      expect(p.inputUsdPerMillion).toBe(2 * M);
+      expect(p.outputUsdPerMillion).toBe(10 * M);
+      expect(p.cacheReadUsdPerMillion).toBe(0.1 * M);
+      expect(p.cacheWrite5mUsdPerMillion).toBe(2.5 * M);
+      expect(p.cacheWrite1hUsdPerMillion).toBe(4 * M);
+    }
+  });
+
+  it('Opus 5.6 prices exactly like Opus 5.5', () => {
+    expect(getPricing('claude-opus-5-6')).toEqual(getPricing('claude-opus-5-5'));
+    const p = getPricing('claude-opus-5-6');
+    expect(p.inputUsdPerMillion).toBe(4 * M);
+    expect(p.outputUsdPerMillion).toBe(20 * M);
     expect(p.cacheReadUsdPerMillion).toBe(0.2 * M);
   });
 
@@ -294,13 +310,13 @@ describe('newer models are priced explicitly', () => {
   });
 
   it('none of them fall back to the $5/$25 Opus default', () => {
-    for (const id of ['claude-fable-5-2', 'claude-sonnet-5-5', 'claude-haiku-5-5']) {
+    for (const id of ['claude-fable-5-2', 'claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5']) {
       expect(getPricing(id).inputUsdPerMillion).not.toBe(5 * M);
     }
   });
 
   it('[1m] variants price the same as their base model', () => {
-    for (const id of ['claude-fable-5-2', 'claude-sonnet-5-5', 'claude-haiku-5-5']) {
+    for (const id of ['claude-fable-5-2', 'claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5']) {
       expect(getPricing(`${id}[1m]`)).toEqual(getPricing(id));
     }
   });
@@ -328,9 +344,9 @@ describe('Claude Fable 5 pricing + default', () => {
     expect(p.inputUsdPerMillion).not.toBe(5 * 1_000_000);
   });
 
-  it('DEFAULT_MODEL is claude-opus-5[1m] and DEFAULT_EFFORT is xhigh', async () => {
+  it('DEFAULT_MODEL is claude-opus-5-6[1m] and DEFAULT_EFFORT is xhigh', async () => {
     const { DEFAULT_MODEL, DEFAULT_EFFORT } = await import('../electron/anthropic');
-    expect(DEFAULT_MODEL).toBe('claude-opus-5-5[1m]');
+    expect(DEFAULT_MODEL).toBe('claude-opus-5-6[1m]');
     expect(DEFAULT_EFFORT).toBe('xhigh');
   });
 });
@@ -338,7 +354,7 @@ describe('Claude Fable 5 pricing + default', () => {
 describe('refusal fallback config', () => {
   it('the refusal fallback is a DIFFERENT model from the default', async () => {
     const { DEFAULT_MODEL, REFUSAL_FALLBACK_MODEL } = await import('../electron/anthropic');
-    expect(DEFAULT_MODEL).toBe('claude-opus-5-5[1m]');
+    expect(DEFAULT_MODEL).toBe('claude-opus-5-6[1m]');
     // Opus 5 measured 20/20 clean on real agentic turns, so it is the safety
     // net that makes the cheaper Opus 5.5 usable.
     expect(REFUSAL_FALLBACK_MODEL).toBe('claude-opus-5[1m]');

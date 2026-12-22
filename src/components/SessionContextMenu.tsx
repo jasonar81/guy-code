@@ -21,8 +21,9 @@ import { sessionDisplayTitle } from '@/lib/format';
 // what the agent resolves (electron/anthropic.ts). Keep this in sync if models
 // change; "Use default" (clearing the override) always follows Settings.
 const MODEL_CHOICES: { id: string; label: string }[] = [
-  // 5.5 is the default: cheaper on every dimension, and the rare prompt it
-  // declines is retried automatically on Opus 5 then Opus 4.8.
+  // Opus 5.6 is the default: same price as 5.5 and better at long agentic
+  // work. A prompt it declines is retried automatically on Opus 5 then 4.8.
+  { id: 'claude-opus-5-6[1m]', label: 'Claude Opus 5.6' },
   { id: 'claude-opus-5-5[1m]', label: 'Claude Opus 5.5' },
   { id: 'claude-opus-5[1m]', label: 'Claude Opus 5' },
   { id: 'claude-fable-5-1[1m]', label: 'Claude Fable 5.1' },
@@ -30,7 +31,8 @@ const MODEL_CHOICES: { id: string; label: string }[] = [
   // default for agentic work. Sonnet/Haiku are far cheaper per token and
   // are worth picking for a session that is mostly reading and summarising.
   { id: 'claude-fable-5-2[1m]', label: 'Claude Fable 5.2' },
-  { id: 'claude-sonnet-5-5[1m]', label: 'Claude Sonnet 5.5 (cheaper)' },
+  { id: 'claude-sonnet-5-6[1m]', label: 'Claude Sonnet 5.6 (cheaper)' },
+  { id: 'claude-sonnet-5-5[1m]', label: 'Claude Sonnet 5.5' },
   { id: 'claude-haiku-5-5[1m]', label: 'Claude Haiku 5.5 (cheapest)' },
 ];
 

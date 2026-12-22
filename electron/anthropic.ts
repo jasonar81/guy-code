@@ -94,7 +94,20 @@ void getApiKey;
 // It is still the right default because a declined turn is retried
 // automatically on Opus 5 and then Opus 4.8, both of which take that prompt.
 // End-to-end that is a 100% user-visible success rate at the lower price.
-export const DEFAULT_MODEL = 'claude-opus-5-5[1m]';
+//
+// Claude Opus 5.6 replaced it as the default: same price ($4/$20), better at
+// long agentic work. Its "before you switch" breaking changes do not reach
+// this app - verified against the code and with a live two-turn tool loop
+// using this exact request shape (stream, output_config.effort xhigh,
+// context_management, 1M beta), with thinking stripped and the system prompt
+// changed between turns:
+//   - thinking is always on and "disabled" errors: we never send `thinking`;
+//   - preserved thinking 400s on a changed prefix: we strip every thinking
+//     block before sending (sessionRuntime pass -1), so none is ever checked;
+//   - fast mode errors on Opus 5.6: we never send `speed`;
+//   - the new structured-outputs stop_reason: we don't use structured outputs;
+//   - default effort dropped to Medium: we always send effort explicitly.
+export const DEFAULT_MODEL = 'claude-opus-5-6[1m]';
 
 // When a model ends a turn with stop_reason 'refusal' (empty content from its
 // safety classifier), the agent transparently retries that turn on this

@@ -800,6 +800,18 @@ function migrateSettings() {
     }
     setSetting('migrated.opus5_5_with_chain', '1');
   }
+
+  // Claude Opus 5.6 is out at the same price as 5.5 and is better at long
+  // agentic work, so move anyone still on the Opus 5.5 default up to it once.
+  // A deliberately chosen different global model is left alone, per-session
+  // overrides are untouched, and the refusal retry chain (Opus 5, then 4.8)
+  // still applies.
+  if (!getSetting('migrated.opus5_6_default')) {
+    if (getSetting('model') === 'claude-opus-5-5[1m]') {
+      setSetting('model', 'claude-opus-5-6[1m]');
+    }
+    setSetting('migrated.opus5_6_default', '1');
+  }
 }
 
 // ---- Schema migrations ----
